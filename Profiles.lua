@@ -20,8 +20,8 @@ function lib:RegisterProfile(addonId, spec)
 	self.profileProviders[addonId] = spec
 end
 
--- SexyEditMode selbst: Minimap-Knopf und Einstellungen des Verschiebe-Modus
-lib:RegisterProfile("SexyEditMode", { db = function() return SexyEditModeDB end, keys = { "minimap", "move" } })
+-- SexyEditMode selbst: Minimap-Knopf, Einstellungen des Verschiebe-Modus und der gemeinsame Stil (Style.lua)
+lib:RegisterProfile("SexyEditMode", { db = function() return SexyEditModeDB end, keys = { "minimap", "move", "style" } })
 
 -- Daten ---------------------------------------------------------------------------------------------------------------
 

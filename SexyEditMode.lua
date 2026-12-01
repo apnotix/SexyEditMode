@@ -25,11 +25,18 @@
 --       addon = "SexyLoot",              -- gehört zu diesem Addon (siehe lib:RegisterAddon in Hub.lua): erscheint im gemeinsamen Hub
 --       onMoved = function(frame) end,   -- nach dem Verschieben
 --       onEditMode = function(active) end, -- Edit Mode betreten (true) oder verlassen (false)
--- hideWhenInvisible = true: "Ausblenden" und "Im Kampf ausblenden" verstecken das Fenster ganz (Hide) statt nur durchsichtig (nur für reine Container)
+-- "Ausblenden" und "Im Kampf ausblenden" verstecken jedes Fenster ganz (Hide), damit es keine Mausklicks mehr abfängt; zeigt das Addon es
+--   zwischendurch, wird es gleich wieder versteckt, beim Einblenden gilt der zuletzt vom Addon gewollte Zustand (hideWhenInvisible ist überflüssig)
 -- Zeilenart { type = "dynamic", build = function() return { Zeilen mit eindeutigem key } end }: Zeilen, die bei jedem Aufbau neu entstehen
 -- Zeilenart { type = "edit", name = "Text", onSubmit = function(text) end }: Eingabefeld mit Knopf
 -- Zeilenart { type = "select", ..., options = { { value = "Name", label = "Name", font = "Pfad zur Schrift" }, ... } }: mit `font` wird der Eintrag in dieser Schrift gezeichnet (Schriftauswahl)
 -- Einstellung mit hidden = function() return true end: Zeile entfällt, solange die Funktion true liefert; ein Haken mit relayout = true stellt die Liste beim Umschalten neu auf
+--   (Überschriften und Trennlinien, unter denen dadurch nichts mehr steht, entfallen mit)
+-- Gemeinsamer Stil (Schrift, Rahmen, Icon-Rahmen, Hintergrund): lib:RegisterStyleUser, lib:StyleOn, lib:GetStyle, lib:StyleSpecs, lib:StyleHidden (siehe Style.lua)
+-- Ton-Auswahl für alle Addons (Spielsounds und LibSharedMedia): lib:SoundOptions, lib:SoundChannelOptions, lib:SoundKey, lib:PlaySound (siehe Sounds.lua)
+-- Einstellung mit nopreview = true: wirkt auf etwas, das die Vorschau nicht zeigt (z. B. einen Dialog oder Tooltip), braucht keinen Teil
+-- Einstellung mit whole = true: betrifft das ganze Fenster (z. B. Position, Sichtbarkeit), braucht keinen Teil in der Vorschau (/sem check)
+-- Überschrift mit behavior = true: der ganze Abschnitt darunter gilt als Verhalten (wie behavior = true an jeder Zeile)
 -- Einstellung mit behavior = true: erscheint nur im Hub, nicht im kleinen Edit-Mode-Dialog (dort nur Visuelles; ohne Hub gilt das nicht)
 -- group / groupName: zusammengehörige Fenster bekommen im Dialog Tabs (mit dem Hub-Look); sonst eine Fensterauswahl
 -- lib:RegisterPage({ name, addon, category, description, settings }): Seite ohne Fenster, nur im Hub (ohne Overlay und Position)
@@ -42,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 37
+local MAJOR, MINOR = "SexyEditMode-1.0", 47
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -103,18 +110,26 @@ do
 	if loc == "ruRU" or loc == "koKR" or loc == "zhCN" or loc == "zhTW" then TEXT_FONT = nil end
 end
 
+-- Textschrift: die des gemeinsamen Stils, wenn das Einstellungsfenster ihn nutzt (lib.ownFonts, siehe Style.lua), sonst Inter.
+-- Gilt für Texte, die danach entstehen; schon gebaute Zeilen behalten ihre Schrift bis zum nächsten /reload.
+local function TextFont()
+	return lib.ownFonts and lib.ownFonts.text or TEXT_FONT
+end
+
 -- Schriftobjekt setzen und die Textschrift (Inter) wieder darüberlegen
 local function Face(fs, object)
 	fs:SetFontObject(object)
-	if TEXT_FONT then
+	local font = TextFont()
+	if font then
 		local path, h, flags = fs:GetFont()
-		if fs:SetFont(TEXT_FONT, h, flags) == false then fs:SetFont(path, h, flags) end
+		if fs:SetFont(font, h, flags) == false then fs:SetFont(path, h, flags) end
 	end
 end
 
 local function Text(parent, font, size)
 	local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
 	local path, h, flags = fs:GetFont()
+	local TEXT_FONT = TextFont()
 	if TEXT_FONT and fs:SetFont(TEXT_FONT, size or h, flags) == false then
 		fs:SetFont(path, size or h, flags)
 	elseif not TEXT_FONT and size then
@@ -310,6 +325,27 @@ local function EntryEditing(entry)
 	return lib.editing and (not lib.editFilter or entry.addon == lib.editFilter) and true or false
 end
 
+-- Solange SexyEditMode ein Fenster versteckt, merkt es sich, ob das Addon es gerade zeigen will (entry.wantShown), und versteckt
+-- es sofort wieder, wenn das Addon es zwischendurch zeigt (z. B. bei jeder Aktualisierung). Eigene Aufrufe laufen mit semToggling.
+local function GuardShown(entry)
+	if entry.showGuard then return end
+	entry.showGuard = true
+	local f = entry.frame
+	entry.wantShown = f:IsShown()
+	local function Track(shown)
+		if entry.semToggling then return end
+		entry.wantShown = shown
+		if shown and entry.lastHide then
+			entry.semToggling = true
+			f:Hide()
+			entry.semToggling = false
+		end
+	end
+	hooksecurefunc(f, "Show", function() Track(true) end)
+	hooksecurefunc(f, "Hide", function() Track(false) end)
+	hooksecurefunc(f, "SetShown", function(_, shown) Track(shown and true or false) end)
+end
+
 local function UpdateVisibility(entry)
 	if not entry.visibility then return end
 	local db, f = entry.db, entry.frame
@@ -323,13 +359,25 @@ local function UpdateVisibility(entry)
 	elseif db.mouseover and not IsOver(f) then
 		alpha = 0   -- hier muss die Maus das Fenster noch erreichen, also nicht verstecken
 	end
-	local hide = entry.hideWhenInvisible and canHide
+	-- Ein nur durchsichtiges Fenster fängt weiter Mausklicks ab. Darum wird jedes ausgeblendete Fenster ("Ausblenden", "Im Kampf
+	-- ausblenden") ganz versteckt; "Nur bei Mouseover" bleibt durchsichtig, dort muss die Maus das Fenster erreichen. Ausnahme:
+	-- Fenster mit gesicherten Knöpfen lassen sich im Kampf nicht verstecken (gesperrt), sie bleiben dann nur durchsichtig.
+	local hide = canHide
+	if hide and InCombatLockdown() and f.IsProtected and f:IsProtected() then hide = false end
 	if entry.lastAlpha ~= alpha or entry.lastHide ~= hide then
 		entry.lastAlpha, entry.lastHide = alpha, hide
 		f:SetAlpha(alpha)
-		-- Ein nur durchsichtiges Fenster fängt weiter Mausklicks ab: ein Container, dessen Inhalt das
-		-- Addon selbst zeigt und versteckt, wird darum ganz versteckt (hideWhenInvisible).
-		if entry.hideWhenInvisible then f:SetShown(not hide) end
+		if hide then
+			GuardShown(entry)
+			entry.semToggling = true
+			f:Hide()
+			entry.semToggling = false
+		elseif entry.showGuard then
+			-- wieder einblenden: so, wie das Addon das Fenster zuletzt haben wollte (es versteckt leere Fenster selbst)
+			entry.semToggling = true
+			f:SetShown(entry.wantShown ~= false)
+			entry.semToggling = false
+		end
 	end
 end
 
@@ -896,6 +944,7 @@ end
 -- Öffnet die Auswahlliste einer select-Zeile unter dem Knopf b (Edit-Mode-Dialog und Hub)
 local function OpenSelectMenu(b, spec)
 	local m = EnsureMenu()
+	if lib.ApplyOwnStyle then lib:ApplyOwnStyle() end
 	if m:IsShown() then CloseMenu() return end
 	local o = spec.options
 	if type(o) == "function" then o = o() end
@@ -1339,6 +1388,8 @@ local function BuiltinSpecs(entry)
 		specs[#specs + 1] = { type = "check", name = lib.L.mouseover, get = function() return db.mouseover end,
 			set = function(v) db.mouseover = v and true or false; UpdateVisibility(entry) end }
 	end
+	-- Position, Andocken und Sichtbarkeit betreffen das ganze Fenster: kein eigener Teil in der Vorschau (whole, siehe /sem check)
+	for _, s in ipairs(specs) do s.whole = true end
 	return specs
 end
 
@@ -1454,12 +1505,40 @@ function lib:BuildRows(parent, cache, specs, entry, width, makers, flat)
 		end
 	end
 
+	-- spec.hidden = function() return true, wenn die Zeile gerade entfallen soll end. Überschriften und Trennlinien, unter denen
+	-- dadurch nichts mehr steht, entfallen auch (z. B. "Schrift", wenn der gemeinsame Stil die Schrifteinstellungen ausblendet)
+	local visible, lost, head, div = {}, {}, nil, nil
+	for _, spec in ipairs(expanded) do
+		if makers[spec.type] then
+			if spec.hidden and spec.hidden() then
+				if head then lost[head] = true end
+				if div then lost[div] = true end
+			else
+				visible[#visible + 1] = spec
+				if spec.type == "header" then head, div = spec, nil
+				elseif spec.type == "divider" then div = spec end
+			end
+		end
+	end
+	local shown = {}
+	for i, spec in ipairs(visible) do
+		local drop = false
+		if lost[spec] then
+			drop = true
+			for j = i + 1, #visible do
+				local kind = visible[j].type
+				if kind == "header" or (spec.type == "divider" and kind == "divider") then break end
+				if kind ~= "divider" then drop = false break end
+			end
+		end
+		if not drop then shown[#shown + 1] = spec end
+	end
+
 	local y, hidden, rows = 0, false, {}
 	local function Rebuild() lib:RebuildDialog() end
-	for _, spec in ipairs(expanded) do
+	for _, spec in ipairs(shown) do
 		local make = makers[spec.type]
-		-- spec.hidden = function() return true, wenn die Zeile gerade entfallen soll end
-		if make and not (spec.hidden and spec.hidden()) then
+		do
 			local isHeader = spec.type == "header"
 			if isHeader and not flat then hidden = Collapsed(entry, spec.id or spec.name, spec.collapsed) end
 			if isHeader or not hidden then
@@ -1475,6 +1554,7 @@ function lib:BuildRows(parent, cache, specs, entry, width, makers, flat)
 				frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
 				frame:SetSize(width, h)
 				frame:Show()
+				frame.semSpec = spec   -- für das Aufleuchten der Vorschau beim Überfahren (Hub.lua, HubLight)
 				if frame.Update then frame:Update() end
 				rows[#rows + 1] = frame
 				y = y + h + (isHeader and 2 or 0)
@@ -1496,10 +1576,12 @@ end
 
 -- Nur Visuelles: Einstellungen mit behavior = true entfallen, ebenso Überschriften, unter denen nichts übrig bleibt;
 -- skipLinks: Verweise auf andere Fenster entfallen auch (mit Tabs führen diese dorthin)
+-- Eine Überschrift mit behavior = true macht ihren ganzen Abschnitt zu Verhalten (bis zur nächsten Überschrift)
 local function VisualOnly(specs, skipLinks)
-	local out, header = {}, nil
+	local out, header, section = {}, nil, false
 	for _, s in ipairs(specs) do
-		if s.behavior or (skipLinks and s.type == "link") then
+		if s.type == "header" then section = s.behavior and true or false end
+		if s.behavior or section or (skipLinks and s.type == "link") then
 			-- nur im Hub bzw. über die Tabs
 		elseif s.type == "header" then
 			header = s
@@ -1664,6 +1746,7 @@ function lib:Select(entry)
 		return
 	end
 	if not self.dialog then self.dialog = CreateDialog() end
+	if self.ApplyOwnStyle then self:ApplyOwnStyle() end   -- gemeinsamer Stil für die Fenster von SexyEditMode (Style.lua)
 	local d = self.dialog
 	if not d:IsShown() then
 		d:ClearAllPoints()
@@ -2554,6 +2637,35 @@ end
 -- Leistentextur: weiß mit senkrechtem Verlauf (helle Kante oben, nach unten dunkler); StatusBars bekommen sie als Füllung
 lib.BAR_TEXTURE = "Interface/AddOns/SexyEditMode/media/bar.tga"
 
+-- Alle StatusBars, denen ShineBar die Füllung gibt: [Leiste] = Addon (opts.addon). Ändert sich der gemeinsame Stil, bekommen sie
+-- dessen Balkentextur (lib:StyleBar in Style.lua, nur wenn das Addon den Stil nutzt) oder wieder die eigene (lib.RefreshBars).
+lib.shineBars = lib.shineBars or setmetatable({}, { __mode = "k" })
+
+local function BarTextureFor(addon)
+	return (addon and lib.StyleBar and lib:StyleBar(addon)) or lib.BAR_TEXTURE
+end
+
+local function FillBar(bar, addon)
+	local r, g, b, a = bar:GetStatusBarColor()
+	bar:SetStatusBarTexture(BarTextureFor(addon))
+	if r then bar:SetStatusBarColor(r, g, b, a) end   -- die Farbe muss nach der Textur neu gesetzt werden
+end
+
+function lib:RefreshBars()
+	for bar, addon in pairs(self.shineBars) do FillBar(bar, addon ~= true and addon or nil) end
+end
+
+-- Füllung einer Textur als Balken (z. B. Fortschritt): mit gemeinsamem Stil dessen Balkentextur in der Farbe, sonst einfarbig
+function lib:PaintBar(tex, r, g, b, a, addon)
+	local path = addon and self.StyleBar and self:StyleBar(addon)
+	if path then
+		tex:SetTexture(path)
+		tex:SetVertexColor(r, g, b, a or 1)
+	else
+		tex:SetColorTexture(r, g, b, a or 1)
+	end
+end
+
 function lib:ShineBar(target, opts)
 	if not target or target.sxShine then return target and target.sxShine end
 	if type(opts) ~= "table" then opts = { strength = opts } end
@@ -2561,11 +2673,11 @@ function lib:ShineBar(target, opts)
 	local isTexture = target.GetObjectType and target:GetObjectType() == "Texture"
 	local parent = isTexture and target:GetParent() or target
 	-- opts.texture = false: die Füllung behalten (z. B. vom Spieler gewählte Textur); opts.gloss = false: kein Glanz darüber
+	-- opts.addon: zu diesem Addon gehört die Leiste; nutzt es den gemeinsamen Stil, gilt dessen Balkentextur
 	local gloss = opts.gloss ~= false
 	if not isTexture and target.SetStatusBarTexture and opts.texture ~= false then
-		local r, g, b, a = target:GetStatusBarColor()
-		target:SetStatusBarTexture(lib.BAR_TEXTURE)
-		if r then target:SetStatusBarColor(r, g, b, a) end   -- die Farbe muss nach der Textur neu gesetzt werden
+		FillBar(target, opts.addon)
+		self.shineBars[target] = opts.addon or true
 		gloss = false   -- der Verlauf steckt schon in der Textur
 	end
 	local top

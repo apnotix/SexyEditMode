@@ -55,13 +55,13 @@ local C = {
 	sel = { 0.227, 0.169, 0.106, 1 },
 }
 
-local TITLE_FONT = "Interface/AddOns/SexyEditMode/media/fonts/Marcellus-Regular.ttf"   -- wie die Titel der Fenster
+local TITLE_FONT = "Fonts\\MORPHEUS.TTF"   -- wie die Titel der Fenster (Spielschrift Morpheus)
 local function BandTitle(fs, size)
-	fs:SetFont(TITLE_FONT, size, "")
+	fs:SetFont(lib.ownFonts and lib.ownFonts.title or TITLE_FONT, size, "")   -- Titelschrift des gemeinsamen Stils (Style.lua) oder Morpheus
 	fs:SetTextColor(0.91, 0.76, 0.42)   -- Gold wie in den Fenstertiteln
 end
 
-local W, H = 980, 620
+local W, H = 980, 660
 local RAIL_W = 88       -- Leiste mit den Addons
 local RAIL_ITEM_H = 76
 local SIDE_W = 200      -- Menü des gewählten Addons
@@ -319,6 +319,24 @@ local function CreateHub()
 	f.content = CreateFrame("Frame", nil, f.scroll)
 	f.content:SetSize(CONTENT_W, 10)
 	f.scroll:SetScrollChild(f.content)
+	-- Welche Einstellung liegt unter der Maus? Dann leuchten ihre Teile in der Vorschau (lib:HubLight). Abgefragt statt über
+	-- OnEnter, weil Regler, Auswahl und Knöpfe einer Zeile die Maus selbst fangen.
+	local lightWait = 0
+	f.scroll:HookScript("OnUpdate", function(self, elapsed)
+		lightWait = lightWait + elapsed
+		if lightWait < 0.05 then return end
+		lightWait = 0
+		local spec
+		if self:IsMouseOver() and not (f.query and f.query ~= "") then   -- in der Suche gibt es keine Vorschau
+			for _, r in ipairs(f.rows or {}) do
+				if r:IsVisible() and r.semSpec and r:IsMouseOver() then spec = r.semSpec break end
+			end
+		end
+		if spec ~= f.litSpec then
+			f.litSpec = spec
+			lib:HubLight(spec)
+		end
+	end)
 	f.scroll:EnableMouseWheel(true)
 	f.scroll:SetScript("OnMouseWheel", function(self, delta)
 		local max = math.max(0, f.content:GetHeight() - self:GetHeight())
@@ -338,7 +356,7 @@ local function CreateHub()
 	-- Knopf im Look des Titelbands (ui.HeaderButton), Inter 12
 	local edit = ui.HeaderButton(f, L.editMode, 200, 34)
 	edit:SetPoint("BOTTOMLEFT", 18, 11)
-	edit.text:SetFont(ui.TEXT_FONT or STANDARD_TEXT_FONT, 13, "")
+	edit.text:SetFont((lib.ownFonts and lib.ownFonts.text) or ui.TEXT_FONT or STANDARD_TEXT_FONT, 13, "")
 	-- auffälliger als die übrigen Knöpfe: goldene Fläche mit dunkler Schrift
 	edit.bg:SetColorTexture(0.78, 0.63, 0.28, 1)
 	edit.text:SetTextColor(0.1, 0.07, 0.03)
@@ -377,7 +395,10 @@ local function CreateHub()
 			end
 		end
 	end)
-	f:SetScript("OnShow", function() lib:BuildRail(); lib:BuildNav(); lib:BuildContent(true) end)
+	f:SetScript("OnShow", function()
+		if lib.ApplyOwnStyle then lib:ApplyOwnStyle() end   -- gemeinsamer Stil (Style.lua), wenn das Einstellungsfenster ihn nutzt
+		lib:BuildRail(); lib:BuildNav(); lib:BuildContent(true)
+	end)
 	f:SetScript("OnHide", function() lib:StopSample() end)
 	return f
 end
@@ -1276,6 +1297,26 @@ function lib:BuildRail()
 		nit.dot:SetShown(lib:NewsHasNew())
 		nit:Show()
 	end
+	-- Passen nicht alle Einträge in die Leiste (viele Addons), rücken sie zusammen: Höhe je Eintrag und Symbol werden kleiner
+	local shown = {}
+	for _, it in ipairs(hub.railItems) do
+		if it:IsShown() then shown[#shown + 1] = it end
+	end
+	local avail = hub.railBg:GetHeight()
+	if not avail or avail < 1 then avail = H - HEAD_H - 1 - FOOT_H end   -- vor dem ersten Zeichnen kennt die Fläche ihre Höhe noch nicht
+	avail = avail - 6
+	local h = RAIL_ITEM_H
+	if #shown > 0 then h = math.max(40, math.min(RAIL_ITEM_H, math.floor(avail / #shown))) end
+	local icon = math.max(22, math.min(40, h - 34))
+	local top = math.max(3, math.min(9, math.floor((h - icon - 19) / 2)))
+	for i, it in ipairs(shown) do
+		it:ClearAllPoints()
+		it:SetPoint("TOPLEFT", hub.railBg, "TOPLEFT", 0, -(6 + (i - 1) * h))
+		it:SetSize(RAIL_W, h)
+		it.icon:SetSize(icon, icon)
+		it.icon:ClearAllPoints()
+		it.icon:SetPoint("TOP", 0, -top)
+	end
 end
 
 -- Zeilen eines Fensters im Hub (ohne Verweise auf andere Fenster)
@@ -1321,7 +1362,7 @@ function lib:BuildResults()
 				end
 				for _, spec in ipairs(EntryFlat(e)) do
 					if #results >= 80 then break end
-					if spec.name and SEARCHABLE[spec.type] and Matches(Plain(spec.name) .. " " .. where) then
+					if spec.name and SEARCHABLE[spec.type] and not (spec.hidden and spec.hidden()) and Matches(Plain(spec.name) .. " " .. where) then
 						results[#results + 1] = { entry = e, spec = spec, label = Plain(spec.name), where = where }
 					end
 				end
@@ -1531,7 +1572,8 @@ end
 
 -- Zeichnet das Beispiel des gewählten Fensters. Register(frame, { sample = function(host, cache) ... end }): das Addon
 -- zeichnet in host (cache: eigene Tabelle zum Wiederverwenden, der Aufruf kommt nach jeder Änderung) und liefert
--- { w, h, parts = { { name, x, y, w, h, jump }, ... } } (Maße ungeskaliert, y von oben). Der Streifen skaliert es passend.
+-- { w, h, parts = { { name, x, y, w, h, jump, also }, ... } } (Maße ungeskaliert, y von oben). Der Streifen skaliert es passend.
+-- jump: die Einstellung, zu der ein Klick führt; also = { weitere }: Einstellungen, für die der Teil beim Überfahren mitleuchtet.
 local function SampleEdge(b)
 	b.edges = {}
 	for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -1545,6 +1587,38 @@ local function SampleEdge(b)
 	b.fill = b:CreateTexture(nil, "HIGHLIGHT")
 	b.fill:SetAllPoints()
 	b.fill:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.12)
+	-- leuchtet, solange die Maus links auf einer Einstellung steht, die diesen Teil betrifft (lib:HubLight)
+	b.lit = b:CreateTexture(nil, "ARTWORK")
+	b.lit:SetAllPoints()
+	b.lit:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.18)
+	b.lit:Hide()
+end
+
+-- Umkehrung der Klickbereiche (wie die Vorschau in Polestar): Steht die Maus links auf einer Einstellung, leuchten rechts alle Teile
+-- der Vorschau, die sie betrifft (Teil.jump passt zu jump, id oder name der Einstellung), mit goldenem Rahmen und leichter Fläche.
+function lib:HubLight(spec)
+	local hub = self.hub
+	local host = hub and hub.stage and hub.stage.hosts[self.hubSelected]
+	if not host then return end
+	-- Schlüssel einzeln eintragen: ipairs({ jump, id, name }) bräche beim ersten fehlenden ab (die meisten Einstellungen haben kein jump)
+	local keys = {}
+	if spec then
+		if spec.jump ~= nil then keys[spec.jump] = true end
+		if spec.id ~= nil then keys[spec.id] = true end
+		if spec.name ~= nil then keys[spec.name] = true end
+	end
+	for _, b in ipairs(host.spots) do
+		local on = spec ~= nil and b:IsShown() and b.jump ~= nil and keys[b.jump] == true
+		-- weitere Einstellungen, zu denen der Teil gehört (part.also): leuchten mit, der Klick führt zur ersten (jump)
+		if not on and spec ~= nil and b:IsShown() and b.also then
+			for _, k in ipairs(b.also) do
+				if keys[k] then on = true break end
+			end
+		end
+		b.lit:SetShown(on)
+		local edge = on or b:IsMouseOver()
+		for _, e in ipairs(b.edges) do e:SetShown(edge) end
+	end
 end
 
 -- Vorschau mit dem echten Fenster ------------------------------------------------------
@@ -1610,6 +1684,7 @@ end
 function lib:RedrawSample()
 	local hub = self.hub
 	if not hub then return end
+	if self.checkingPreviews then return end   -- /sem check zeichnet gerade alle Vorschauen selbst (unsichtbar)
 	if self.hubProfiles then
 		self:StopSample()
 		hub.stage:Hide()
@@ -1671,7 +1746,7 @@ function lib:RedrawSample()
 						GameTooltip:Show()
 					end)
 					b:SetScript("OnLeave", function(self)
-						for _, e in ipairs(self.edges) do e:Hide() end
+						for _, e in ipairs(self.edges) do e:SetShown(self.lit:IsShown()) end
 						GameTooltip_Hide()
 					end)
 					b:SetScript("OnClick", function(self) lib:HubJump(lib.hubSelected, self.jump) end)
@@ -1681,10 +1756,12 @@ function lib:RedrawSample()
 				b:ClearAllPoints()
 				b:SetPoint("TOPLEFT", host, "TOPLEFT", part.x, -part.y)
 				b:SetSize(math.max(part.w, 4), math.max(part.h, 4))
-				b.partName, b.jump = part.name, part.jump
+				b.partName, b.jump, b.also = part.name, part.jump, part.also
 				b:Show()
 			end
 			for i = n + 1, #host.spots do host.spots[i]:Hide() end
+			-- neu gezeichnet: das Leuchten für die Einstellung unter der Maus wieder auf die passenden Teile legen
+			self:HubLight(hub.litSpec)
 		end
 	end
 
@@ -1694,6 +1771,100 @@ function lib:RedrawSample()
 	hub.scroll:ClearAllPoints()
 	hub.scroll:SetPoint("TOPLEFT", hub.sideBg, "TOPRIGHT", 18, -top)
 	hub.scroll:SetPoint("BOTTOMRIGHT", hub, "BOTTOMRIGHT", -14, FOOT_H + 8)
+end
+
+-- /sem check: Passen Vorschau und Einstellungen zusammen? Je Fenster mit Vorschau: Teile, deren jump zu keiner Einstellung führt
+-- (ein Klick darauf läuft ins Leere, beim Überfahren leuchtet nichts), und sichtbare Einstellungen der Darstellung ohne Teil in der
+-- Vorschau (dort leuchtet beim Überfahren nichts). Ausgeblendete Einstellungen (hidden) zählen nicht.
+local LOOK_TYPES = { check = true, slider = true, select = true, color = true }
+function lib:CheckPreviews()
+	local function Say(text) DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffSexyEditMode|r " .. text) end
+	if self.checkingPreviews then return end
+	-- Viele Teile werden an ihrer echten Position gemessen; die kennt das Spiel erst, wenn die Vorschau einmal sichtbar
+	-- gezeichnet wurde (die Vorschau holt das selbst 0,1 s später nach). Darum zweimal: zeichnen, kurz warten, auswerten.
+	-- Dafür muss das Einstellungsfenster offen sein; die Vorschauen sind dabei unsichtbar (Deckkraft 0).
+	if not self.hub then self.hub = CreateHub() end
+	if not self.hub:IsShown() then self:ToggleHub() end
+	local st = self.hub.stage
+	local list = {}
+	for _, entry in ipairs(self.order) do
+		local sample = entry.sample
+		if entry.live then
+			entry.liveSample = entry.liveSample or LiveSample(entry)
+			sample = entry.liveSample
+		end
+		if sample then
+			local host = st.hosts[entry]
+			if not host then
+				host = CreateFrame("Frame", nil, st)
+				host:SetSize(1, 1)
+				host.cache, host.spots = {}, {}
+				st.hosts[entry] = host
+			end
+			list[#list + 1] = { entry = entry, sample = sample, host = host, shown = host:IsShown(), alpha = host:GetAlpha() }
+		end
+	end
+	local wasShown = st:IsShown()
+	st:Show()
+	-- Ohne Ankerpunkt hat der Rahmen keine Position auf dem Bildschirm und nichts darin lässt sich messen: wie in RedrawSample
+	-- mittig in den Streifen setzen, in der Größe des Beispiels
+	local function Draw(item)
+		local host = item.host
+		host:SetAlpha(0)
+		host:Show()
+		if not host:GetPoint(1) then host:SetPoint("CENTER", st, "CENTER", 0, 4) end
+		local ok, res = pcall(item.sample, host, host.cache)
+		if ok and type(res) == "table" and res.w and res.h and res.w > 0 then host:SetSize(res.w, res.h) end
+		if item.entry.live then pcall(lib.LiveStop, lib, item.entry) end
+		return ok, res
+	end
+	self.checkingPreviews = true
+	Say("Prüfe " .. #list .. " Fenster mit Vorschau ...")
+	for _, item in ipairs(list) do Draw(item) end
+	C_Timer.After(0.3, function()
+		for _, item in ipairs(list) do
+			local entry = item.entry
+			local ok, res = Draw(item)
+			local title = (entry.addon and (entry.addon .. ": ") or "") .. tostring(entry.name)
+			if not (ok and type(res) == "table") then
+				Say(title .. ": Vorschau-Fehler " .. tostring(res))
+			else
+				local specs, keys, used = EntryFlat(entry), {}, {}
+				for _, s in ipairs(specs) do
+					if s.jump ~= nil then keys[s.jump] = s end
+					if s.id ~= nil then keys[s.id] = s end
+					if s.name ~= nil then keys[s.name] = s end
+				end
+				local dead = {}
+				for _, part in ipairs(res.parts or {}) do
+					local s = part.jump and keys[part.jump]
+					if s then used[s] = true elseif part.jump and part.jump ~= "_pos" then dead[#dead + 1] = tostring(part.jump) end
+					for _, k in ipairs(part.also or {}) do
+						if keys[k] then used[keys[k]] = true else dead[#dead + 1] = tostring(k) .. " (also)" end
+					end
+				end
+				local missing, section = {}, false
+				for _, s in ipairs(specs) do
+					if s.type == "header" then section = s.behavior and true or false end   -- Abschnitt "Verhalten"
+					if LOOK_TYPES[s.type] and not s.behavior and not section and not s.whole and not s.nopreview and not used[s] and not (s.hidden and s.hidden()) then
+						missing[#missing + 1] = tostring(s.name)
+					end
+				end
+				if #dead == 0 and #missing == 0 then
+					Say(title .. ": passt")
+				else
+					if #dead > 0 then Say(title .. ": |cffff6060Teile ohne Einstellung:|r " .. table.concat(dead, ", ")) end
+					if #missing > 0 then Say(title .. ": |cffe8c26aEinstellungen ohne Teil:|r " .. table.concat(missing, ", ")) end
+				end
+			end
+			item.host:SetAlpha(item.alpha or 1)
+			item.host:SetShown(item.shown)
+		end
+		st:SetShown(wasShown)
+		self.checkingPreviews = nil
+		Say(#list .. " Fenster geprüft. Ausgeschaltete Elemente (z. B. Etiketten aus) und solche, die es nur in einer anderen Ansicht gibt, erscheinen hier als ohne Teil.")
+		self:RedrawSample()
+	end)
 end
 
 -- Seitenleiste ------------------------------------------------------------------------
@@ -1949,6 +2120,15 @@ SlashCmdList.SEXYEDITMODE = function(msg)
 		if lib.PrintCharInfo then lib:PrintCharInfo() end
 		return
 	end
+	if msg == "check" then
+		lib:CheckPreviews()   -- passen Vorschau und Einstellungen zusammen?
+		return
+	end
+	if msg == "style" or msg == "stil" then
+		if lib.StyleReport then lib:StyleReport() end   -- Zustand des gemeinsamen Stils (Style.lua)
+		return
+	end
+	if lib.Diagnose and lib:Diagnose(msg) then return end   -- errors, cpu, mem (Diagnose.lua)
 	if msg == "news" or msg == "neuigkeiten" then
 		lib:OpenNews()
 		return
