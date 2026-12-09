@@ -19,9 +19,14 @@ Libs\LibSharedMedia-3.0\LibSharedMedia-3.0.lua
 SexyEditMode.lua
 Clone.lua
 Hub.lua
+Theme.lua
 Style.lua
+Themes\Polestar.lua
+Themes\Nord.lua
+Themes\Ember.lua
 Sounds.lua
 Diagnose.lua
 Profiles.lua
+Setup.lua
 News.lua
 NewsData.lua

@@ -49,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 47
+local MAJOR, MINOR = "SexyEditMode-1.0", 131
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -65,14 +65,14 @@ lib.rowCache = lib.rowCache or {}      -- [spec] = { frame, height }
 -- Look -----------------------------------------------------------------------------
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 local BACKDROP = {
-	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	bgFile = "Interface\\Buttons\\WHITE8x8",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 	edgeSize = 12,
 	insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
-local BG = { 0.08, 0.065, 0.05, 0.96 }
+local BG = { 0.08, 0.065, 0.05, 1 }
 local EDGE = { 0.42, 0.34, 0.15, 1 }
-local BAND = { 0.15, 0.12, 0.07, 0.96 }
+local BAND = { 0.15, 0.12, 0.07, 1 }
 local ROWBG = { 0.145, 0.125, 0.10, 1 }
 local GOLD = { 0.91, 0.76, 0.42 }
 local GREEN = { 0.184, 0.42, 0.235 }
@@ -171,6 +171,7 @@ local function HeaderButton(parent, text, width, height)
 		rim:SetBackdropBorderColor(EDGE[1], EDGE[2], EDGE[3], 1)
 		b.rim = rim
 	end
+	lib.Style:Button(b)   -- Daylight UI übernehmen: Knopf im Look und mit der Animation von Daylight UI
 	return b
 end
 
@@ -783,6 +784,17 @@ function ROWS.check(parent, spec)
 	function row:Update()
 		self.check:SetShown(spec.get() and true or false)
 	end
+	-- Daylight UI übernehmen: Schalter von Daylight UI rechts statt des Hakens (die Zeile bleibt der Klickbereich)
+	local sw = lib.Style:Switch(row)
+	if sw then
+		row.box:Hide(); row.inner:Hide(); row.check:Hide()
+		sw:SetPoint("RIGHT", -8, 0)
+		sw:EnableMouse(false)
+		row.label:ClearAllPoints()
+		row.label:SetPoint("LEFT", 8, 0)
+		row.label:SetPoint("RIGHT", sw, "LEFT", -8, 0)
+		function row:Update() sw.SetOn(spec.get() and true or false) end
+	end
 	row:SetScript("OnClick", function(self)
 		spec.set(not spec.get())
 		-- relayout = true: andere Zeilen hängen vom Haken ab (spec.hidden), die Liste neu aufstellen
@@ -831,6 +843,15 @@ function ROWS.slider(parent, spec)
 	s:SetMinMaxValues(spec.min, spec.max)
 	s:SetValueStep(spec.step or 1)
 	if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+	-- Daylight UI übernehmen: Spur, Füllung und Knauf von Daylight UI
+	local look = lib.Style:SliderLook(s)
+	local function Paint(v)
+		if look then look.Fill((v - spec.min) / math.max(0.000001, spec.max - spec.min)) end
+	end
+	if look then
+		track:Hide()
+		s:HookScript("OnSizeChanged", function() Paint(s:GetValue()) end)
+	end
 	local fmt = spec.format or function(v)
 		if spec.step and spec.step < 1 then return string.format("%.2f", v) end
 		return tostring(math.floor(v + 0.5))
@@ -841,12 +862,14 @@ function ROWS.slider(parent, spec)
 		updating = true
 		s:SetValue(v)
 		updating = false
+		Paint(v)
 		self.value:SetText(fmt(v))
 	end
 	s:SetScript("OnValueChanged", function(_, v)
 		if updating then return end
 		v = Round(v, spec.step)
 		row.value:SetText(fmt(v))
+		Paint(v)
 		spec.set(v)
 	end)
 	row:Update()
@@ -943,8 +966,16 @@ end
 
 -- Öffnet die Auswahlliste einer select-Zeile unter dem Knopf b (Edit-Mode-Dialog und Hub)
 local function OpenSelectMenu(b, spec)
+	if lib.Style:Menu(b, spec) then return end   -- Daylight UI übernehmen: dessen Menü
 	local m = EnsureMenu()
 	if lib.ApplyOwnStyle then lib:ApplyOwnStyle() end
+	-- Farb-Theme: die Liste wie ein Popup von Polestar & Co: Fläche der Karten, Randfarbe, ausgewählte Zeile in der Akzentfarbe
+	if not lib.Style:IsDefault() and m.SetBackdropColor then
+		local card, edge, acc = lib.ui.ROWBG, lib.ui.EDGE, lib.ui.ACCENT
+		m:SetBackdropColor(card[1], card[2], card[3], 1)
+		m:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+		for _, mb in ipairs(m.buttons) do mb.sel:SetColorTexture(acc[1], acc[2], acc[3], 0.2); mb.hl:SetColorTexture(1, 1, 1, 0.06) end
+	end
 	if m:IsShown() then CloseMenu() return end
 	local o = spec.options
 	if type(o) == "function" then o = o() end
@@ -1003,7 +1034,9 @@ function ROWS.select(parent, spec)
 	b.text:SetWordWrap(false)
 	b.arrow = Text(b, "GameFontNormalSmall")
 	b.arrow:SetPoint("RIGHT", -5, 0)
+	b.arrow:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	b.arrow:SetText("v")
+	lib.Style:Select(b)   -- Daylight UI übernehmen: Auswahlfeld im Look von Daylight UI
 	row.button = b
 	local function Options()
 		local o = spec.options
@@ -1024,11 +1057,31 @@ function ROWS.select(parent, spec)
 	return row, 30
 end
 
+-- Theme-Auswahl: im Einstellungsfenster Karten mit Vorschau (Hub.lua), im kleinen Dialog eine einfache Auswahl
+function ROWS.themes(parent, spec)
+	return ROWS.select(parent, spec)
+end
+
 function ROWS.color(parent, spec)
 	local row = CreateFrame("Frame", nil, parent)
 	row.label = Text(row, "GameFontHighlightSmall")
 	row.label:SetPoint("LEFT", 8, 0)
 	row.label:SetText(spec.name or "")
+	-- Daylight UI übernehmen: Farbfeld von Daylight UI (runder Rand, sein Farbwähler)
+	local dsw = lib.Style:Swatch(row, function()
+		local r, g, bl = spec.get()
+		return { r or 1, g or 1, bl or 1 }
+	end, function(c)
+		local _, _, _, a = spec.get()
+		spec.set(c[1], c[2], c[3], c[4] or a or 1)
+		lib:RefreshDialog()
+	end, spec.hasAlpha)
+	if dsw then
+		dsw:SetPoint("RIGHT", -8, 0)
+		function row:Update() dsw.Refresh() end
+		row:Update()
+		return row, 26
+	end
 	local b = CreateFrame("Button", nil, row)
 	b:SetSize(36, 18)
 	b:SetPoint("RIGHT", -8, 0)
@@ -1088,6 +1141,7 @@ function ROWS.link(parent, spec)
 	b.text:SetText((spec.name or ""))
 	b.arrow = Text(b, "GameFontNormal")
 	b.arrow:SetPoint("RIGHT", -8, 0)
+	b.arrow:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	b.arrow:SetText(">>")
 	local function Target()
 		local f = spec.frame
@@ -1129,6 +1183,8 @@ function ROWS.input(parent, spec)
 	box.bg = box:CreateTexture(nil, "BORDER")
 	box.bg:SetAllPoints()
 	box.bg:SetColorTexture(0.06, 0.05, 0.04, 1)
+	-- Daylight UI übernehmen: Eingabefeld im Look von Daylight UI
+	if lib.Style:InputLook(box) then box.edge:Hide(); box.bg:Hide() end
 	local function Commit()
 		spec.set(box:GetText() or "")
 		lib:RefreshDialog()
@@ -1196,12 +1252,14 @@ function ROWS.keybind(parent, spec)
 	b.hl:SetColorTexture(1, 1, 1, 0.1)
 	b.text = Text(b, "GameFontHighlightSmall")
 	b.text:SetPoint("CENTER")
+	lib.Style:Button(b)   -- Daylight UI übernehmen: Knopf im Look und mit der Animation von Daylight UI
 	b:SetScript("OnClick", function()
 		if spec.onClick then spec.onClick() end
 		lib:RefreshDialog()
 	end)
 	if spec.onClear then
 		local x = FlatButton(row, "X", 24, 22)
+		lib.Style:Button(x)
 		x:SetPoint("LEFT", b, "RIGHT", 6, 0)
 		x:SetScript("OnClick", function()
 			spec.onClear()
@@ -1247,7 +1305,9 @@ function ROWS.edit(parent, spec)
 	box.bg = box:CreateTexture(nil, "BORDER")
 	box.bg:SetAllPoints()
 	box.bg:SetColorTexture(0.06, 0.05, 0.04, 1)
+	if lib.Style:InputLook(box) then box.edge:Hide(); box.bg:Hide() end   -- Daylight UI übernehmen
 	local add = FlatButton(row, "+", 36, 20)
+	lib.Style:Button(add)
 	add:SetPoint("LEFT", box, "RIGHT", 8, 0)
 	local function submit()
 		local text = (box:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -1462,10 +1522,13 @@ local function CreateDialog()
 	d.title:SetJustifyH("LEFT")
 	local tc = style and style.C.title or GOLD
 	d.title:SetTextColor(tc[1], tc[2], tc[3])
+	do local path, size = d.title:GetFont(); if path then d.title:SetFont(path, size, "OUTLINE") end end   -- schwarze Umrandung
+	lib.Style:SpaceTitle(d.title)
 	local close = CreateFrame("Button", nil, d, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 1, 1)
 	close:SetScale(0.8)
 	close:SetScript("OnClick", function() lib:Select(nil) end)
+	lib.Style:Close(close, function() lib:Select(nil) end)   -- Daylight UI übernehmen
 
 	d.scroll = CreateFrame("ScrollFrame", nil, d)
 	d.scroll:SetPoint("TOPLEFT", 14, -dlg.head - 8)
@@ -2767,4 +2830,15 @@ lib.ui = {
 	Backdrop = Backdrop, NewFrame = NewFrame, Text = Text, FlatButton = FlatButton, TEXT_FONT = TEXT_FONT, Face = Face, HeaderButton = HeaderButton,
 	ApplyPosition = ApplyPosition, OpenSelectMenu = OpenSelectMenu, ApplyOptionFont = ApplyOptionFont,
 	BG = BG, EDGE = EDGE, BAND = BAND, ROWBG = ROWBG, GOLD = GOLD, GREEN = GREEN,
+	TONES = {   -- Etiketten (Pillen): bg = Fläche, fg = Schrift; mit Daylight UI dessen Textfarben (GOOD, WARN, BAD, LABEL)
+		ok = { bg = { 0.082, 0.188, 0.11 }, fg = { 0.48, 0.88, 0.56 } },
+		warn = { bg = { 0.227, 0.173, 0.063 }, fg = { 0.94, 0.75, 0.29 } },
+		grey = { bg = { 0.16, 0.145, 0.12 }, fg = { 0.66, 0.61, 0.54 } },
+		lack = { bg = { 0.231, 0.102, 0.09 }, fg = { 1, 0.6, 0.56 } },
+		they = { bg = { 0.078, 0.157, 0.227 }, fg = { 0.53, 0.8, 1 } },
+	},
+	ACCENT = { 0.94, 0.75, 0.29 },   -- Hervorhebung (Zähler, Streifen, aktive Reiter); mit Daylight UI dessen Akzentfarbe
 }
+-- Die Farbtabellen für die anderen Sexy-Addons (SexyEditModeUI.BAND[1] ...): Style.lua überschreibt sie mit den Farben von Daylight UI,
+-- wenn "Daylight UI übernehmen" an ist; die Addons lesen sie beim Zeichnen, so erben ihre Fenster die Farben
+_G.SexyEditModeUI = lib.ui

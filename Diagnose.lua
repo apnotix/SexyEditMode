@@ -54,7 +54,13 @@ local function IsOurs(msg)
 end
 
 local ours, previous
+local busy = false
 ours = function(msg)
+	-- Wiedereintritt abfangen: ersetzt ein später geladenes Addon den Fehlerhandler und ruft seinerseits unseren auf (und wir seinen als
+	-- "previous"), rufen sich beide endlos gegenseitig auf. Jeder Fehler trieb dann den Zähler in die Zehntausende und hängte das Spiel
+	-- ("script ran too long"). Innerhalb eines Aufrufs wird deshalb nichts weitergereicht.
+	if busy then return end
+	busy = true
 	pcall(function()
 		local text = Plain(msg)
 		if text and IsOurs(text) then
@@ -62,7 +68,13 @@ ours = function(msg)
 			Record(text, ok and stack or nil)
 		end
 	end)
-	if previous then return previous(msg) end
+	local result
+	if previous then
+		local ok, res = pcall(previous, msg)
+		if ok then result = res end
+	end
+	busy = false
+	return result
 end
 
 local function InstallHandler()

@@ -43,7 +43,7 @@ local L = {
 
 -- Look wie im Mockup A: dunkelbraune Fläche, Goldrand, Titelband, dunkle Seitenleiste, Fußleiste
 local C = {
-	bg = { 0.08, 0.065, 0.05, 0.96 },       -- wie die anderen Fenster (Tooltip-Rand, dunkles Braun)
+	bg = { 0.08, 0.065, 0.05, 1 },       -- wie die anderen Fenster (Tooltip-Rand, dunkles Braun)
 	edge = { 0.42, 0.34, 0.15, 1 },
 	band = { 0.15, 0.12, 0.07, 1 },   -- wie das Titelband der Fenster
 	side = { 0.114, 0.078, 0.05, 1 },
@@ -54,11 +54,13 @@ local C = {
 	muted = { 0.71, 0.65, 0.53 },
 	sel = { 0.227, 0.169, 0.106, 1 },
 }
+lib.hubColors = C   -- Style.lua überschreibt sie mit den Farben von Daylight UI ("Daylight UI übernehmen")
 
 local TITLE_FONT = "Fonts\\MORPHEUS.TTF"   -- wie die Titel der Fenster (Spielschrift Morpheus)
 local function BandTitle(fs, size)
-	fs:SetFont(lib.ownFonts and lib.ownFonts.title or TITLE_FONT, size, "")   -- Titelschrift des gemeinsamen Stils (Style.lua) oder Morpheus
-	fs:SetTextColor(0.91, 0.76, 0.42)   -- Gold wie in den Fenstertiteln
+	lib.Style:SpaceTitle(fs)
+	fs:SetFont(lib.ownFonts and lib.ownFonts.title or TITLE_FONT, size, "OUTLINE")   -- Titelschrift des gemeinsamen Stils (Style.lua) oder Morpheus
+	fs:SetTextColor(C.gold[1], C.gold[2], C.gold[3])   -- Gold wie in den Fenstertiteln (mit Daylight UI dessen Akzent)
 end
 
 local W, H = 980, 660
@@ -154,7 +156,7 @@ local function NavItem(parent)
 	b.bar:SetWidth(3)
 	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.05 })
 	b.hl:SetAllPoints()
-	b.dot = Solid(b, "ARTWORK", { 0.42, 0.35, 0.24, 1 })
+	b.dot = Solid(b, "ARTWORK", { C.muted[1], C.muted[2], C.muted[3], 1 })
 	b.dot:SetSize(6, 6)
 	b.dot:SetPoint("LEFT", 16, 0)
 	b.text = Text(b, "GameFontHighlight")
@@ -164,6 +166,7 @@ local function NavItem(parent)
 	b:SetScript("OnClick", function(self)
 		if self.entry then lib:HubSelect(self.entry) end
 	end)
+	lib.Style:Hover(b)   -- Daylight UI übernehmen
 	return b
 end
 
@@ -197,6 +200,7 @@ local function CreateHub()
 	close:SetScale(0.85)
 	close:SetFrameLevel(f:GetFrameLevel() + 20)   -- über Titelband und Seitenleiste, sonst fängt ein anderes Fenster den Klick ab
 	close:SetScript("OnClick", function() f:Hide() end)
+	lib.Style:Close(close, function() f:Hide() end)   -- Daylight UI übernehmen
 
 	-- Suche über alle Addons
 	local box = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -233,6 +237,28 @@ local function CreateHub()
 	edit:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
 	edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	f.searchEdit = edit
+	-- Suchfeld des Themes (z. B. von Daylight UI) statt des eigenen; folgt einem Themewechsel
+	local function ApplySearch()
+		local use = lib.Style:Has("Input")
+		if use and not f.dlSearch then
+			local e = lib.Style:Input(f, { search = true, hint = L.search, maxLetters = 40,
+				height = math.floor((HEAD_H - 3) * 0.8), onChange = function(text) lib:HubSearch(text or "") end })
+			if e then
+				e:SetPoint("LEFT", f.band, "LEFT", RAIL_W + SIDE_W + 19, 0)
+				e:SetPoint("RIGHT", close, "LEFT", -12, 0)
+				f.dlSearch = e
+			end
+		end
+		local dl = f.dlSearch
+		local useDl = use and dl and true or false
+		if edit:GetText() ~= "" then edit:SetText("") end
+		if dl and dl:GetText() ~= "" then dl:SetText("") end
+		box:SetShown(not useDl)
+		if dl then dl:SetShown(useDl) end
+		f.searchEdit = useDl and dl or edit
+	end
+	ApplySearch()
+	lib.Style:OnRestyle(ApplySearch)
 
 	-- Leiste ganz links: ein Eintrag je Addon mit Symbol und Name
 	f.railBg = Solid(f, "BACKGROUND", { 0.082, 0.056, 0.036, 1 }, 0)
@@ -358,7 +384,7 @@ local function CreateHub()
 	edit:SetPoint("BOTTOMLEFT", 18, 11)
 	edit.text:SetFont((lib.ownFonts and lib.ownFonts.text) or ui.TEXT_FONT or STANDARD_TEXT_FONT, 13, "")
 	-- auffälliger als die übrigen Knöpfe: goldene Fläche mit dunkler Schrift
-	edit.bg:SetColorTexture(0.78, 0.63, 0.28, 1)
+	edit.bg:SetColorTexture(C.gold[1] * 0.86, C.gold[2] * 0.83, C.gold[3] * 0.67, 1)   -- Gold, mit Daylight UI dessen Akzent
 	edit.text:SetTextColor(0.1, 0.07, 0.03)
 	edit.hl:SetColorTexture(1, 1, 1, 0.22)
 	-- Verschiebe-Modus für alle Fenster aller Sexy-Addons (der Filter in der Leiste schränkt bei Bedarf ein)
@@ -413,7 +439,7 @@ local ROW_H2 = 42
 local LABEL_W = 300
 
 local function Outline(parent, layer)
-	local t = Solid(parent, layer or "BACKGROUND", { 0.45, 0.37, 0.22, 1 })
+	local t = Solid(parent, layer or "BACKGROUND", C.edge)   -- Randfarbe der Fenster (mit Daylight UI dessen Kartenrand)
 	t:SetPoint("TOPLEFT", -1, 1)
 	t:SetPoint("BOTTOMRIGHT", 1, -1)
 	return t
@@ -487,6 +513,14 @@ function HUBROWS.check(parent, spec)
 	row.mark:SetPoint("TOPLEFT", 4, -4)
 	row.mark:SetPoint("BOTTOMRIGHT", -4, 4)
 	function row:Update() self.mark:SetShown(spec.get() and true or false) end
+	-- Daylight UI übernehmen: Schalter von Daylight UI statt des Hakens (die Zeile bleibt der Klickbereich)
+	local sw = lib.Style:Switch(row)
+	if sw then
+		row.box:Hide()
+		sw:SetPoint("RIGHT", -4, 0)
+		sw:EnableMouse(false)
+		function row:Update() sw.SetOn(spec.get() and true or false) end
+	end
 	row:SetScript("OnClick", function()
 		spec.set(not spec.get())
 		if spec.relayout then lib:RebuildDialog() end
@@ -519,6 +553,16 @@ function HUBROWS.slider(parent, spec)
 	s:SetMinMaxValues(spec.min, spec.max)
 	s:SetValueStep(spec.step or 1)
 	if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+	-- Daylight UI übernehmen: Spur, Füllung und Knauf von Daylight UI
+	local look = lib.Style:SliderLook(s)
+	local function Paint(v)
+		if look then look.Fill((v - spec.min) / math.max(0.000001, spec.max - spec.min)) end
+	end
+	if look then
+		track:Hide()
+		row.value:SetTextColor(C.text[1], C.text[2], C.text[3])
+		s:HookScript("OnSizeChanged", function() Paint(s:GetValue()) end)
+	end
 	local fmt = spec.format or function(v)
 		if spec.step and spec.step < 1 then return string.format("%.2f", v) end
 		return tostring(math.floor(v + 0.5))
@@ -529,12 +573,14 @@ function HUBROWS.slider(parent, spec)
 		updating = true
 		s:SetValue(v)
 		updating = false
+		Paint(v)
 		self.value:SetText(fmt(v))
 	end
 	s:SetScript("OnValueChanged", function(_, v)
 		if updating then return end
 		if spec.step and spec.step > 0 then v = math.floor(v / spec.step + 0.5) * spec.step end
 		row.value:SetText(fmt(v))
+		Paint(v)
 		spec.set(v)
 		lib:RedrawSample()   -- das Beispiel folgt dem Regler schon beim Ziehen
 	end)
@@ -569,19 +615,28 @@ function HUBROWS.select(parent, spec)
 		local group = CreateFrame("Frame", nil, row)
 		group:SetHeight(26)
 		group:SetPoint("RIGHT", -4, 0)
-		Outline(group)
+		local outline = Outline(group)
 		for i, o in ipairs(options) do
-			local b = CreateFrame("Button", nil, group)
+			-- Daylight UI übernehmen: Reiter von Daylight UI statt der eigenen Umschalter
+			local tab = lib.Style:Tab(group, o.label or tostring(o.value))
+			local b = tab or CreateFrame("Button", nil, group)
 			b:SetHeight(26)
-			b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
-			b.bg:SetAllPoints()
-			b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
-			b.hl:SetAllPoints()
-			b.text = Text(b, "GameFontHighlightSmall", 12)
-			b.text:SetPoint("CENTER")
-			b.text:SetText(o.label or tostring(o.value))
-			local w = math.max(56, b.text:GetStringWidth() + 26)
-			b:SetWidth(w)
+			local w
+			if tab then
+				outline:Hide()
+				if b.FitWidth then b.FitWidth(14, 56) end
+				w = b:GetWidth()
+			else
+				b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+				b.bg:SetAllPoints()
+				b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+				b.hl:SetAllPoints()
+				b.text = Text(b, "GameFontHighlightSmall", 12)
+				b.text:SetPoint("CENTER")
+				b.text:SetText(o.label or tostring(o.value))
+				w = math.max(56, b.text:GetStringWidth() + 26)
+				b:SetWidth(w)
+			end
 			b:SetPoint("LEFT", group, "LEFT", total, 0)
 			total = total + w
 			b:SetScript("OnClick", function()
@@ -596,17 +651,21 @@ function HUBROWS.select(parent, spec)
 			local cur = spec.get()
 			for _, b in ipairs(self.segs) do
 				local on = b.value == cur
+				if b.Pick then b.Pick(on) else
 				b.bg:SetColorTexture(on and C.gold[1] or 0.07, on and C.gold[2] or 0.05, on and C.gold[3] or 0.035, 1)
 				b.text:SetTextColor(on and 0.14 or C.text[1], on and 0.1 or C.text[2], on and 0.07 or C.text[3])
+				end
 			end
 		end
 	else
 		local b = CreateFrame("Button", nil, row)
 		b:SetSize(230, 26)
 		b:SetPoint("RIGHT", -4, 0)
-		Outline(b)
-		Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-		Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
+		b.edge = Outline(b)
+		b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+		b.bg:SetAllPoints()
+		b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+		b.hl:SetAllPoints()
 		b.text = Text(b, "GameFontHighlightSmall", 12)
 		b.text:SetPoint("LEFT", 10, 0)
 		b.text:SetPoint("RIGHT", -22, 0)
@@ -616,6 +675,7 @@ function HUBROWS.select(parent, spec)
 		b.arrow:SetPoint("RIGHT", -8, 0)
 		b.arrow:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
 		b.arrow:SetText("v")
+		lib.Style:Select(b)   -- Daylight UI übernehmen: Auswahlfeld im Look von Daylight UI
 		b:SetScript("OnClick", function(self) ui.OpenSelectMenu(self, spec) end)
 		function row:Update()
 			local cur = spec.get()
@@ -633,9 +693,150 @@ function HUBROWS.select(parent, spec)
 	return row, ROW_H2
 end
 
+-- Theme-Karten: je Theme eine kleine Vorschau (ein Fenster mit Titelband, Zeilen, Pille und Knopf in den Farben des Themes), die gewählte
+-- ist umrandet. Ein Klick wählt das Theme (spec.set(id)).
+local CARD_W, CARD_H, CARD_GAP, CARD_COLS = 176, 132, 12, 3
+
+local function ThemeCard(parent, opt, spec)
+	local def = lib.themes[opt.value]
+	local col = lib:ThemeColors(opt.value)
+	local card = CreateFrame("Button", nil, parent)
+	card:SetSize(CARD_W, CARD_H)
+	card.sel = Solid(card, "BACKGROUND", { C.gold[1], C.gold[2], C.gold[3], 1 }, -1)
+	card.sel:SetPoint("TOPLEFT", -2, 2)
+	card.sel:SetPoint("BOTTOMRIGHT", 2, -2)
+	card.sel:Hide()
+	-- neutraler Hintergrund und Rand, unabhängig vom gültigen Theme: so sind die Vorschauen aller Themes gleich gut zu erkennen
+	card.frame = Solid(card, "BACKGROUND", { 0.30, 0.30, 0.33, 1 }, 0)
+	card.frame:SetAllPoints()
+	card.fill = Solid(card, "BACKGROUND", { 0.075, 0.075, 0.085, 1 }, 1)
+	card.fill:SetPoint("TOPLEFT", 1, -1)
+	card.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+	card.hl = Solid(card, "HIGHLIGHT", { 1, 1, 1, 0.06 }, 0)
+	card.hl:SetAllPoints()
+
+	-- das Beispiel-Fenster
+	local w = card:CreateTexture(nil, "ARTWORK", nil, 0)
+	w:SetPoint("TOPLEFT", 6, -6)
+	w:SetPoint("BOTTOMRIGHT", -6, 26)
+	w:SetColorTexture(col.BG[1], col.BG[2], col.BG[3], 1)
+	local border = card:CreateTexture(nil, "ARTWORK", nil, -1)
+	border:SetPoint("TOPLEFT", w, "TOPLEFT", -1, 1)
+	border:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 1, -1)
+	local bc = (def and def.previewBorder) or col.EDGE   -- Rand des Fensters (wie im Spiel), nicht die Farbe der Badges
+	border:SetColorTexture(bc[1], bc[2], bc[3], 1)
+	if def and def.previewGradient then
+		local g = card:CreateTexture(nil, "ARTWORK", nil, 0)
+		g:SetAllPoints(w)
+		g:SetTexture("Interface\\Buttons\\WHITE8x8")
+		lib.SetVerticalGradient(g, def.previewGradient.top, def.previewGradient.bottom)
+	end
+	local band = card:CreateTexture(nil, "ARTWORK", nil, 1)
+	band:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+	band:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, 0)
+	band:SetHeight(16)
+	band:SetColorTexture(col.BAND[1], col.BAND[2], col.BAND[3], 1)
+	local title = Text(card, "GameFontNormalSmall", 10)
+	title:SetPoint("LEFT", band, "LEFT", 6, 0)
+	title:SetTextColor(col.GOLD[1], col.GOLD[2], col.GOLD[3])
+	title:SetText("Quests")
+	if def and def.previewLine then
+		local line = card:CreateTexture(nil, "OVERLAY", nil, 2)
+		line:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+		line:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, 0)
+		line:SetHeight(2)
+		line:SetColorTexture(col.ACCENT[1], col.ACCENT[2], col.ACCENT[3], 1)
+	end
+	if def and def.preview then pcall(def.preview, card, w, band) end
+	for i = 1, 2 do
+		local row = card:CreateTexture(nil, "ARTWORK", nil, 1)
+		row:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 5, -5 - (i - 1) * 21)
+		row:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", -5, -5 - (i - 1) * 21)
+		row:SetHeight(18)
+		row:SetColorTexture(col.ROWBG[1], col.ROWBG[2], col.ROWBG[3], 1)
+		local label = Text(card, "GameFontHighlightSmall", 9)
+		label:SetPoint("LEFT", row, "LEFT", 5, 0)
+		label:SetTextColor(0.9, 0.88, 0.82)
+		label:SetText(i == 1 and "Wolves slain" or "Pelt")
+		local tone = col.tones[i == 1 and "warn" or "ok"]
+		local pill = card:CreateTexture(nil, "ARTWORK", nil, 2)
+		pill:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		pill:SetSize(30, 12)
+		pill:SetColorTexture(tone.bg[1], tone.bg[2], tone.bg[3], 1)
+		local pt = Text(card, "GameFontHighlightSmall", 9)
+		pt:SetPoint("CENTER", pill, "CENTER")
+		pt:SetTextColor(tone.fg[1], tone.fg[2], tone.fg[3])
+		pt:SetText(i == 1 and "5/8" or "1/1")
+	end
+	local btn = card:CreateTexture(nil, "ARTWORK", nil, 1)
+	btn:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 5, 5)
+	btn:SetSize(54, 14)
+	btn:SetColorTexture(col.BAND[1], col.BAND[2], col.BAND[3], 1)
+	local btnEdge = card:CreateTexture(nil, "ARTWORK", nil, 0)
+	btnEdge:SetPoint("TOPLEFT", btn, "TOPLEFT", -1, 1)
+	btnEdge:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, -1)
+	btnEdge:SetColorTexture(col.EDGE[1], col.EDGE[2], col.EDGE[3], 1)
+	local bt = Text(card, "GameFontHighlightSmall", 9)
+	bt:SetPoint("CENTER", btn, "CENTER")
+	bt:SetTextColor(col.GOLD[1], col.GOLD[2], col.GOLD[3])
+	bt:SetText("Teilen")
+
+	card.name = Text(card, "GameFontHighlight", 12)
+	card.name:SetPoint("BOTTOM", card, "BOTTOM", 0, 6)
+	card.name:SetTextColor(0.90, 0.90, 0.92)
+	card.name:SetText(opt.label or opt.value)
+	card.value = opt.value
+	card:SetScript("OnClick", function()
+		spec.set(opt.value)
+		lib:RefreshDialog()
+	end)
+	return card
+end
+
+function HUBROWS.themes(parent, spec)
+	local row = CreateFrame("Frame", nil, parent)
+	row.cards = {}
+	function row:Rebuild()
+		for _, c in ipairs(self.cards) do c:Hide() end
+		wipe(self.cards)
+		local options = spec.options
+		if type(options) == "function" then options = options() end
+		-- immer drei Karten nebeneinander, dann die nächste Reihe darunter
+		for i, opt in ipairs(options or {}) do
+			local card = ThemeCard(row, opt, spec)
+			local col, line = (i - 1) % CARD_COLS, math.floor((i - 1) / CARD_COLS)
+			card:SetPoint("TOPLEFT", row, "TOPLEFT", col * (CARD_W + CARD_GAP), -4 - line * (CARD_H + CARD_GAP))
+			self.cards[i] = card
+		end
+		self.lines = math.max(1, math.ceil(#self.cards / CARD_COLS))
+	end
+	row:Rebuild()
+	function row:Update()
+		local cur = spec.get()
+		for _, c in ipairs(self.cards) do c.sel:SetShown(c.value == cur) end
+	end
+	row:Update()
+	return row, row.lines * (CARD_H + CARD_GAP) + 4
+end
+
 function HUBROWS.color(parent, spec)
 	local row = CreateFrame("Frame", nil, parent)
 	Decorate(row, spec)
+	-- Daylight UI übernehmen: Farbfeld von Daylight UI (runder Rand, sein Farbwähler)
+	local dsw = lib.Style:Swatch(row, function()
+		local r, g, bl = spec.get()
+		return { r or 1, g or 1, bl or 1 }
+	end, function(c)
+		local _, _, _, a = spec.get()
+		spec.set(c[1], c[2], c[3], c[4] or a or 1)
+		lib:RefreshDialog()
+	end, spec.hasAlpha)
+	if dsw then
+		dsw:SetPoint("RIGHT", -4, 0)
+		function row:Update() dsw.Refresh() end
+		row:Update()
+		return row, ROW_H2
+	end
 	local b = CreateFrame("Button", nil, row)
 	b:SetSize(48, 22)
 	b:SetPoint("RIGHT", -4, 0)
@@ -672,14 +873,17 @@ function HUBROWS.button(parent, spec)
 	local b = CreateFrame("Button", nil, row)
 	b:SetPoint("LEFT", 2, 0)
 	b:SetHeight(28)
-	Outline(b)
-	Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-	Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
+	b.edge = Outline(b)
+	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg:SetAllPoints()
+	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+	b.hl:SetAllPoints()
 	b.text = Text(b, "GameFontHighlight", 13)
 	b.text:SetPoint("CENTER")
 	b.text:SetTextColor(C.title[1], C.title[2], C.title[3])
 	b.text:SetText(spec.name or "")
 	b:SetWidth(math.max(160, b.text:GetStringWidth() + 36))
+	lib.Style:Button(b)   -- Daylight UI übernehmen: Knopf im Look und mit der Animation von Daylight UI
 	b:SetScript("OnClick", function()
 		if spec.onClick then spec.onClick() end
 		lib:RefreshDialog()
@@ -728,8 +932,11 @@ function HUBROWS.input(parent, spec)
 	box:SetPoint("LEFT", row.label, "RIGHT", 8, 0)
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetMaxLetters(spec.maxLetters or 120)
-	Outline(box)
-	Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
+	local boxEdge = Outline(box)
+	local boxFill = Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	boxFill:SetAllPoints()
+	-- Daylight UI übernehmen: Eingabefeld im Look von Daylight UI
+	if lib.Style:InputLook(box) then boxEdge:Hide(); boxFill:Hide() end
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEscapePressed", function(self) self.cancel = true; self:ClearFocus() end)
 	box:SetScript("OnEditFocusLost", function(self)
@@ -758,13 +965,16 @@ function HUBROWS.buttonrow(parent, spec)
 	local b = CreateFrame("Button", nil, row)
 	b:SetSize(110, 26)
 	b:SetPoint("RIGHT", -4, 0)
-	Outline(b)
-	Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-	Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
+	b.edge = Outline(b)
+	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg:SetAllPoints()
+	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+	b.hl:SetAllPoints()
 	b.text = Text(b, "GameFontHighlight", 13)
 	b.text:SetPoint("CENTER")
 	b.text:SetTextColor(C.title[1], C.title[2], C.title[3])
 	b.text:SetText(spec.text or "")
+	lib.Style:Button(b)   -- Daylight UI übernehmen: Knopf im Look und mit der Animation von Daylight UI
 	b:SetScript("OnClick", function()
 		if spec.onClick then spec.onClick() end
 		lib:RefreshDialog()
@@ -797,12 +1007,15 @@ function HUBROWS.keybind(parent, spec)
 		local x = CreateFrame("Button", nil, row)
 		x:SetSize(26, 26)
 		x:SetPoint("RIGHT", -4, 0)
-		Outline(x)
-		Solid(x, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-		Solid(x, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
+		x.edge = Outline(x)
+		x.bg = Solid(x, "BORDER", { 0.07, 0.05, 0.035, 1 })
+		x.bg:SetAllPoints()
+		x.hl = Solid(x, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+		x.hl:SetAllPoints()
 		x.text = Text(x, "GameFontHighlight", 13)
 		x.text:SetPoint("CENTER")
 		x.text:SetText("x")
+		lib.Style:Button(x)   -- Daylight UI übernehmen
 		x:SetScript("OnClick", function()
 			spec.onClear()
 			lib:RefreshDialog()
@@ -812,11 +1025,14 @@ function HUBROWS.keybind(parent, spec)
 	local b = CreateFrame("Button", nil, row)
 	b:SetSize(210, 26)
 	b:SetPoint("RIGHT", right, 0)
-	Outline(b)
-	Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-	Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
+	b.edge = Outline(b)
+	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg:SetAllPoints()
+	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
+	b.hl:SetAllPoints()
 	b.text = Text(b, "GameFontHighlight", 13)
 	b.text:SetPoint("CENTER")
+	lib.Style:Button(b)   -- Daylight UI übernehmen
 	b:SetScript("OnClick", function()
 		if spec.onClick then spec.onClick() end
 		lib:RefreshDialog()
@@ -852,17 +1068,22 @@ function HUBROWS.edit(parent, spec)
 	box:SetPoint("TOPLEFT", 2, -26)
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetMaxLetters(80)
-	Outline(box)
-	Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
+	local boxEdge = Outline(box)
+	local boxFill = Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	boxFill:SetAllPoints()
+	if lib.Style:InputLook(box) then boxEdge:Hide(); boxFill:Hide() end   -- Daylight UI übernehmen
 	local add = CreateFrame("Button", nil, row)
 	add:SetSize(40, 26)
 	add:SetPoint("LEFT", box, "RIGHT", 10, 0)
-	Outline(add)
-	Solid(add, "BORDER", { ui.GREEN[1], ui.GREEN[2], ui.GREEN[3], 1 }):SetAllPoints()
-	Solid(add, "HIGHLIGHT", { 1, 1, 1, 0.15 }):SetAllPoints()
+	add.edge = Outline(add)
+	add.bg = Solid(add, "BORDER", { ui.GREEN[1], ui.GREEN[2], ui.GREEN[3], 1 })
+	add.bg:SetAllPoints()
+	add.hl = Solid(add, "HIGHLIGHT", { 1, 1, 1, 0.15 })
+	add.hl:SetAllPoints()
 	add.text = Text(add, "GameFontHighlight", 14)
 	add.text:SetPoint("CENTER")
 	add.text:SetText("+")
+	lib.Style:Button(add)   -- Daylight UI übernehmen
 	local function submit()
 		local text = (box:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
 		box:ClearFocus()
@@ -1228,6 +1449,7 @@ local function RailItem(parent)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
+	lib.Style:Hover(b)   -- Daylight UI übernehmen
 	return b
 end
 
@@ -1471,6 +1693,7 @@ local function TabButton(parent)
 			lib:BuildContent(true)
 		end
 	end)
+	lib.Style:Hover(b)   -- Daylight UI übernehmen
 	return b
 end
 
@@ -2131,6 +2354,33 @@ SlashCmdList.SEXYEDITMODE = function(msg)
 	if lib.Diagnose and lib:Diagnose(msg) then return end   -- errors, cpu, mem (Diagnose.lua)
 	if msg == "news" or msg == "neuigkeiten" then
 		lib:OpenNews()
+		return
+	end
+	-- /sem setup [id]: die Ersteinrichtung eines Addons öffnen (ohne id die erste; Setup.lua)
+	if msg == "setup" or msg:match("^setup%s") then
+		local id = msg:match("^setup%s+(%S+)")
+		if id == "reset" then   -- /sem setup reset [id]: "fertig" vergessen, die Fenster öffnen sich beim nächsten Einloggen wieder
+			local only = msg:match("^setup%s+reset%s+(%S+)")
+			local n = lib.ResetSetup and lib:ResetSetup(only) or 0
+			print("|cffe8c26aSexyEditMode|r: " .. (de and ("Ersteinrichtung zurückgesetzt (" .. n .. "); sie öffnet sich beim nächsten Einloggen oder nach /reload wieder.") or ("Setup reset (" .. n .. "); it opens again at the next login or after /reload.")))
+			return
+		end
+		if lib.OpenSetup and not lib:OpenSetup(id) then
+			print("|cffe8c26aSexyEditMode|r: " .. (de and "Keine Ersteinrichtung angemeldet" or "No setup registered") .. (id and (": " .. id) or "."))
+		end
+		return
+	end
+	-- /sem theme [id]: das Theme wählen (auch wenn sich das Einstellungsfenster nicht öffnet); ohne id die Liste
+	if msg == "theme" or msg:match("^theme%s") then
+		local id = msg:match("^theme%s+(%S+)")
+		if id and lib.themes[id] then
+			lib:SetTheme(id)
+			print("|cffe8c26aSexyEditMode|r: Theme " .. id)
+		else
+			local ids = {}
+			for _, o in ipairs(lib:ThemeOptions()) do ids[#ids + 1] = o.value end
+			print("|cffe8c26aSexyEditMode|r: /sem theme <" .. table.concat(ids, " | ") .. ">   (aktuell: " .. lib:GetThemeId() .. ")")
+		end
 		return
 	end
 	if msg == "move" or msg == "unlock" or msg == "lock" then

@@ -10,7 +10,7 @@ Gemeinsames Einstellungsfenster und Edit-Mode-Bibliothek für die Sexy-Addons: *
 - **Edit-Mode-Bibliothek:** Macht Addon-Fenster im Blizzard-Edit-Mode verschiebbar, mit Dialog für Position, Größe, Sichtbarkeit und eigene Einstellungen.
 - Eigene Widgets (Checkbox, Regler, Auswahl, Farbe, Knopf, Eingabefeld), ohne die für Addons gesperrten Blizzard-Dropdown-Vorlagen.
 - **Gemeinsame Töne:** Eine Ton-Auswahl für alle Sexy-Addons (Spielsounds und alle Töne aus LibSharedMedia) mit Tonkanal.
-- **Gemeinsamer Stil:** Schrift (getrennt für Überschriften und Inhalt) und Größe der Überschriften, Balkentextur, Fensterrahmen, Icon-Rahmen und Hintergrund einmal für alle Sexy-Addons einstellen (/sem › SexyEditMode › Gemeinsamer Stil). Schriften, Rahmen und Hintergründe kommen aus LibSharedMedia. Jedes Addon nutzt den Stil nur mit dem Haken „Gemeinsamen Stil nutzen“; dann sind seine eigenen Optionen dafür ausgeblendet. Mit dem Haken „Einstellungsfenster“ gilt er auch für das Einstellungsfenster selbst.
+- **Gemeinsamer Stil:** Schrift (getrennt für Überschriften und Inhalt) und Größe der Überschriften, Balkentextur, Fensterrahmen, Icon-Rahmen und Hintergrund einmal für alle Sexy-Addons einstellen (/sem › SexyEditMode › Gemeinsamer Stil). Schriften, Rahmen und Hintergründe kommen aus LibSharedMedia. Jedes Addon nutzt den Stil nur mit dem Haken „Gemeinsamen Stil nutzen“; dann sind seine eigenen Optionen dafür ausgeblendet. Mit dem Haken „Einstellungsfenster“ gilt er auch für das Einstellungsfenster selbst. Im Feld „Theme“ wählst du die Optik für alle Sexy-Addons: „Sexy (Standard)“ oder, wenn Daylight UI geladen ist, „Daylight UI“. Eigene Themes melden sich mit `SexyEditMode:RegisterTheme` an (siehe Kopfkommentar von [Theme.lua](Theme.lua)).
 
 ## Für Addon-Autoren
 
@@ -46,6 +46,14 @@ Töne (siehe [Sounds.lua](Sounds.lua)):
 SEM:PlaySound(db.sound, db.channel)   -- "kit:NAME" oder "lsm:NAME"; fehlt der Ton, spielt der Standardton
 ```
 
+Ersteinrichtung (siehe Kopfkommentar von [Setup.lua](Setup.lua)): ein Fenster mit je einer Kachel pro Fenster samt Beispielfenster, kleinen Kacheln für Schalter und Auswahlgruppen mit eigenem Bild:
+
+```lua
+SEM:RegisterSetup("MeinAddon", { title = "Willkommen", intro = "...",
+  toggles = { { name = "Fenster", hint = "...", get = function() return x end, set = function(v) x = v end, sample = MeineBeispiele.fenster } },
+  choices = { { name = "Ansicht", options = { { name = "A", hint = "...", value = 1, scene = function(frame, value) end } }, get = ..., set = ... } } })
+```
+
 ## Befehle
 
 | Befehl | Beschreibung |
@@ -55,6 +63,7 @@ SEM:PlaySound(db.sound, db.channel)   -- "kit:NAME" oder "lsm:NAME"; fehlt der T
 | `/sem errors` | Fehler der Sexy-Addons anzeigen (`/sem errors clear` leert die Liste) |
 | `/sem cpu` / `/sem mem` | CPU-Zeit (erst `/sem cpu on` und `/reload`) und Speicher der Sexy-Addons |
 | `/sem check` | Prüft, ob Vorschau und Einstellungen jedes Fensters zusammenpassen (Teile ohne Einstellung, Einstellungen ohne Teil) |
+| `/sem setup [Addon]` | Ersteinrichtung eines Addons öffnen (`/sem setup reset [Addon]` lässt sie beim nächsten Einloggen wieder von selbst erscheinen) |
 | `/sem style` | Zustand des gemeinsamen Stils: welche Addons ihn nutzen, wie oft er angewendet wurde, Fehler und gespeicherte Werte |
 
 ## Hinweis

@@ -6,6 +6,8 @@ if not (lib and lib.RegisterNews) then return end
 lib:RegisterNews("SexyEditMode", {
 	color = { 0.71, 0.55, 1 },
 	{ v = "1.0.3",
+		{ "Daylight UI übernehmen", "Im gemeinsamen Stil gibt es den Haken „Daylight UI übernehmen“ (nur sichtbar, wenn Daylight UI geladen ist). Schrift, Fensterfarbe, Rand und Balkentextur kommen dann von Daylight UI und folgen dessen Einstellungen; alle Addons, die den Stil nutzen, ziehen mit. Ihre Fenster bekommen dabei die Fensterhülle von Daylight UI (Schatten, runder Rand, Hintergrund).",
+		  "Adopt Daylight UI", "The shared style has a tick \"Adopt Daylight UI\" (only shown when Daylight UI is loaded). Font, window color, border and bar texture then come from Daylight UI and follow its settings; all addons that use the style follow along. Their windows get Daylight UI's window shell (shadow, rounded border, background)." },
 		{ "Vorschau leuchtet mit", "Fährst du im Einstellungsfenster über eine Einstellung, leuchtet in der Vorschau rechts alles auf, was sie verändert.",
 		  "Preview lights up", "When you hover a setting in the settings window, everything it changes lights up in the preview on the right." },
 		{ "Balkentextur", "Der gemeinsame Stil hat jetzt auch eine Balkentextur. Sie gilt für alle Leisten der Addons, die den Stil nutzen: Würfe, freie Würfe und Entzaubern in SexyLoot, Fortschritt in SexyQuestHelper, Interrupter, Markierungen und Zauberbalken in SexyInterrupter.",
