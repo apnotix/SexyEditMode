@@ -84,7 +84,7 @@ Hinweise mit 11 px sind die untere Grenze; kleiner nicht.
 
 **Kleine Kachel.** Name und Hinweis links, Schalter rechts mittig; für Einstellungen ohne eigenes Fenster.
 
-**Zahl und Fortschritt (Listen).** Zahl ohne Pillenhintergrund, nur in Tonfarbe (erledigt grün, offen bernstein). Fortschritt als Segmentleiste: ein Segment je Spieler, du in Gold, Mitspieler in Klassenfarbe, gefüllt nach Stand; unbekannt = leer und blass. Im Raid nur dein Segment.
+**Zahl und Fortschritt (Listen).** Zahl ohne Pillenhintergrund, nur in Tonfarbe (erledigt grün, offen bernstein). Fortschritt als Segmentleiste: ein Segment je Spieler, du in deiner Klassenfarbe, Mitspieler in ihrer Klassenfarbe (etwas dunkler und satter, Potenz 1,4), gefüllt nach Stand; unbekannt = leer und blass. Im Raid nur dein Segment.
 
 **Markierungen in der Welt.** Strahl und Fläche in einer Farbe (`worldColor`, mit Daylight UI dessen Akzent); Fläche mit abgerundeten Ecken, Rand nach innen.
 
