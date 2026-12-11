@@ -5,6 +5,12 @@ if not (lib and lib.RegisterNews) then return end
 
 lib:RegisterNews("SexyEditMode", {
 	color = { 0.71, 0.55, 1 },
+	{ v = "1.0.8",
+		{ "Ersteinrichtung mit Kacheln", "Beim ersten Start fragt ein Fenster, was angezeigt werden soll: je Fenster eine Kachel mit seiner Vorschau (Klick = ein oder aus), dazu Auswahlkacheln mit Bild. Danach öffnet sich gleich das nächste Addon, das noch offen ist. Mit /sem setup öffnest du es wieder, mit /sem setup reset erscheint es beim nächsten Login von selbst.",
+		  "Setup with tiles", "On the first start a window asks what to show: a tile per window with its preview (click = on or off), plus choice tiles with a picture. Then the next addon that is still open follows. /sem setup opens it again, /sem setup reset makes it appear by itself at the next login." },
+		{ "Passt zum Bildschirm", "Das Setup-Fenster skaliert sich auf deinen Bildschirm (bei Full HD etwas kleiner als 1:1) und ragt nie über den Rand. Escape zählt wie Überspringen.",
+		  "Fits the screen", "The setup window scales to your screen (a bit under 1:1 at Full HD) and never reaches over the edge. Escape counts as Skip." },
+	},
 	{ v = "1.0.3",
 		{ "Daylight UI übernehmen", "Im gemeinsamen Stil gibt es den Haken „Daylight UI übernehmen“ (nur sichtbar, wenn Daylight UI geladen ist). Schrift, Fensterfarbe, Rand und Balkentextur kommen dann von Daylight UI und folgen dessen Einstellungen; alle Addons, die den Stil nutzen, ziehen mit. Ihre Fenster bekommen dabei die Fensterhülle von Daylight UI (Schatten, runder Rand, Hintergrund).",
 		  "Adopt Daylight UI", "The shared style has a tick \"Adopt Daylight UI\" (only shown when Daylight UI is loaded). Font, window color, border and bar texture then come from Daylight UI and follow its settings; all addons that use the style follow along. Their windows get Daylight UI's window shell (shadow, rounded border, background)." },
