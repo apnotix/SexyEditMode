@@ -6,6 +6,8 @@ if not (lib and lib.RegisterNews) then return end
 lib:RegisterNews("SexyEditMode", {
 	color = { 0.71, 0.55, 1 },
 	{ v = "1.0.9",
+		{ "Ein/Aus-Schalter", "Ein Addon kann einem Fenster im Einstellungsfenster einen Ein/Aus-Schalter geben: er sitzt ganz rechts neben dem Seitentitel (SexyLoot schaltet damit Fenster ganz ab).",
+		  "On/Off switch", "An addon can give a window an On/Off switch in the settings window: it sits at the far right next to the page title (SexyLoot uses it to turn windows off completely)." },
 		{ "Fehlerfenster", "„/sem errors“ öffnet jetzt ein Fenster mit Spielversion, geladenen Sexy-Addons und allen Fehlern samt Aufrufliste. „Alles kopieren“ markiert den Text, dann Strg+C. „/sem errors chat“ schreibt die Liste wie bisher in den Chat.",
 		  "Error window", "\"/sem errors\" now opens a window with the game version, loaded Sexy addons and all errors with their call stack. \"Copy all\" selects the text, then press Ctrl+C. \"/sem errors chat\" prints the list in the chat as before." },
 	},
