@@ -257,10 +257,142 @@ local function PrintCpu(arg)
 	for i = 1, math.min(10, #list) do print(string.format("  %7.0f ms  %5d x  %s", list[i].ms, list[i].calls, list[i].w)) end
 end
 
+-- Fehlerfenster ----------------------------------------------------------------------------------------------------------------
+-- /sem errors öffnet ein Fenster mit dem ganzen Bericht (Spielstand, Sexy-Addons, alle Fehler mit Aufrufliste) in einem Textfeld:
+-- "Alles kopieren" markiert den Text, dann Strg+C (ein Addon kann die Zwischenablage nicht selbst beschreiben).
+
+local errorsFrame
+
+local function ReportText()
+	local lines = {}
+	local ok, version, build = pcall(GetBuildInfo)
+	lines[#lines + 1] = "Spiel: " .. (ok and (tostring(version) .. " (" .. tostring(build) .. ")") or "?")
+	local names = {}
+	for _, name in ipairs(SexyAddons()) do
+		local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+		local okv, v = pcall(function() return meta and meta(name, "Version") end)
+		names[#names + 1] = name .. (okv and v and (" " .. v) or "")
+	end
+	lines[#lines + 1] = "Addons: " .. table.concat(names, ", ")
+	lines[#lines + 1] = ""
+	local list = List()
+	if #list == 0 then
+		lines[#lines + 1] = T("Keine Fehler der Sexy-Addons aufgezeichnet.", "No errors of the Sexy addons recorded.")
+	end
+	for i, e in ipairs(list) do
+		lines[#lines + 1] = string.format("%s%s  %s", e.t or "", (e.n or 1) > 1 and (" x" .. e.n) or "", e.msg or "")
+		if e.st and e.st ~= "" then lines[#lines + 1] = e.st end
+		lines[#lines + 1] = ""
+	end
+	return table.concat(lines, "\n")
+end
+
+local function ShowErrors()
+	local ui = lib.ui
+	if not errorsFrame then
+		local f = CreateFrame("Frame", "SexyEditModeErrors", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		f:SetSize(640, 440)
+		f:SetPoint("CENTER")
+		f:SetFrameStrata("DIALOG")
+		f:SetFrameLevel(60)
+		f:SetClampedToScreen(true)
+		f:SetMovable(true)
+		f:EnableMouse(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		tinsert(UISpecialFrames, "SexyEditModeErrors")
+
+		f.band = f:CreateTexture(nil, "BACKGROUND")
+		f.band:SetPoint("TOPLEFT", 3, -3)
+		f.band:SetPoint("TOPRIGHT", -3, -3)
+		f.band:SetHeight(32)
+		f.title = ui.Text(f, "GameFontNormalLarge", 16)
+		f.title:SetPoint("LEFT", f.band, "LEFT", 14, 0)
+		f.title:SetText(T("Fehler der Sexy-Addons", "Errors of the Sexy addons"))
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", 1, 1)
+		close:SetScale(0.85)
+		close:SetFrameLevel(f:GetFrameLevel() + 20)
+		close:SetScript("OnClick", function() f:Hide() end)
+		if lib.Style and lib.Style.Close then lib.Style:Close(close, function() f:Hide() end) end
+
+		-- Textfeld mit Bildlauf
+		f.box = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		f.box:SetPoint("TOPLEFT", 12, -44)
+		f.box:SetPoint("BOTTOMRIGHT", -12, 50)
+		f.sf = CreateFrame("ScrollFrame", nil, f.box)
+		f.sf:SetPoint("TOPLEFT", 6, -6)
+		f.sf:SetPoint("BOTTOMRIGHT", -6, 6)
+		f.edit = CreateFrame("EditBox", nil, f.sf)
+		f.edit:SetMultiLine(true)
+		f.edit:SetAutoFocus(false)
+		f.edit:SetMaxLetters(0)
+		ui.Face(f.edit, "GameFontHighlightSmall")
+		f.edit:SetWidth(600)
+		f.sf:SetScrollChild(f.edit)
+		f.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		-- das Feld ist zum Markieren und Kopieren da: Eingaben stellen den Bericht zurück
+		f.edit:SetScript("OnTextChanged", function(self, user) if user and f.report then self:SetText(f.report) end end)
+		f.edit:SetScript("OnCursorChanged", function(self, _, y, _, h)
+			local sf = f.sf
+			local top, bottom = sf:GetVerticalScroll(), sf:GetVerticalScroll() + sf:GetHeight()
+			y = -y
+			if y < top then sf:SetVerticalScroll(y) elseif y + h > bottom then sf:SetVerticalScroll(y + h - sf:GetHeight()) end
+		end)
+		f.sf:EnableMouseWheel(true)
+		f.sf:SetScript("OnMouseWheel", function(self, delta)
+			local max = math.max(0, f.edit:GetHeight() - self:GetHeight())
+			self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 40)))
+		end)
+
+		-- Knöpfe
+		f.hint = ui.Text(f, "GameFontHighlightSmall", 12)
+		f.hint:SetPoint("BOTTOMLEFT", 14, 20)
+		f.hint:SetTextColor(0.66, 0.61, 0.54)
+		f.copy = ui.HeaderButton(f, T("Alles kopieren", "Copy all"), 130, 26)
+		f.copy:SetPoint("BOTTOMRIGHT", -12, 12)
+		f.copy:SetScript("OnClick", function()
+			-- ältere Clients: nur markieren; wo das Spiel eine Zwischenablage anbietet, geht es mit einem Klick
+			local copied = false
+			if type(CopyToClipboard) == "function" then copied = pcall(CopyToClipboard, f.report) end
+			f.edit:SetFocus()
+			f.edit:HighlightText()
+			f.hint:SetText(copied and T("In die Zwischenablage kopiert.", "Copied to the clipboard.") or T("Markiert: jetzt Strg+C drücken.", "Selected: now press Ctrl+C."))
+		end)
+		f.clear = ui.HeaderButton(f, T("Liste leeren", "Clear list"), 130, 26)
+		f.clear:SetPoint("RIGHT", f.copy, "LEFT", -8, 0)
+		f.clear:SetScript("OnClick", function()
+			if type(SexyEditModeDB) == "table" then SexyEditModeDB.errors = {} end
+			for i = #early, 1, -1 do early[i] = nil end
+			f.Refresh()
+		end)
+
+		function f.Refresh()
+			f.report = ReportText()
+			f.edit:SetText(f.report)
+			f.edit:SetCursorPosition(0)
+			f.sf:SetVerticalScroll(0)
+			f.hint:SetText(T("Mit „Alles kopieren“ markieren, dann Strg+C.", "\"Copy all\" selects the text, then press Ctrl+C."))
+		end
+		errorsFrame = f
+	end
+	local f = errorsFrame
+	local bg, edge, band = ui.BG, ui.EDGE, ui.BAND
+	if f.SetBackdrop then ui.Backdrop(f, bg, edge) end
+	f.band:SetColorTexture(band[1], band[2], band[3], 1)
+	if f.box.SetBackdrop then ui.Backdrop(f.box, { 0.04, 0.03, 0.02, 1 }, edge) end
+	f.Refresh()
+	f:Show()
+end
+
 -- /sem errors | cpu | mem (von Hub.lua aufgerufen); gibt true zurück, wenn der Befehl behandelt wurde
 function lib:Diagnose(msg)
 	local cmd, arg = (msg or ""):match("^(%S+)%s*(.-)%s*$")
-	if cmd == "errors" or cmd == "fehler" then PrintErrors(arg) return true end
+	if cmd == "errors" or cmd == "fehler" then
+		if arg == "" then ShowErrors() else PrintErrors(arg) end   -- "chat": wie bisher im Chat; "clear": leeren
+		return true
+	end
 	if cmd == "cpu" then PrintCpu(arg) return true end
 	if cmd == "mem" or cmd == "memory" or cmd == "speicher" then PrintMemory() return true end
 	return false

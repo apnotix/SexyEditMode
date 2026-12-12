@@ -49,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 131
+local MAJOR, MINOR = "SexyEditMode-1.0", 133
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -2633,6 +2633,7 @@ function lib:Register(frame, opts)
 		addon = opts.addon,
 		category = opts.category,
 		description = opts.description,
+		power = opts.power,     -- { get = function() return an end, set = function(v) end, tip = "Text" }: Ein/Aus-Schalter oben rechts neben dem Seitentitel im Hub
 		sample = opts.sample,   -- Vorschau im Hub, siehe lib:RedrawSample (Hub.lua)
 		live = opts.live,       -- Vorschau mit dem ECHTEN Fenster (siehe Hub.lua, LiveSample)
 		collapsed = {},

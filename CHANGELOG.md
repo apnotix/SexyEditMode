@@ -2,6 +2,8 @@
 
 ## 1.0.3
 
+- Settings window: `Register(frame, { power = { get, set, tip } })` puts an On/Off switch at the top right next to the page title of that window (SexyLoot uses it to turn windows off completely). Library MINOR 133
+- `/sem errors` opens a window now (Diagnose.lua, library MINOR 132): game version, loaded Sexy addons and all recorded errors with their call stack in a text field, with the buttons "Copy all" (selects the text, then Ctrl+C; uses the game's clipboard function where there is one) and "Clear list". `/sem errors chat` prints the list in the chat as before, `/sem errors clear` empties it.
 - First-time setup: clicking the preview of a big tile always toggles it (a transparent button lies over the sample window, whose own buttons no longer take the click); an error in a sample or a picture is reported once through the error handler instead of being swallowed; the samples are redrawn every 0.5 s instead of every 0.4 s.
 - Fix: closing the first-time setup with Escape counts as "Skip" now (it is remembered and the next addon's setup opens in the chain); before it came back at every login.
 - First-time setup: after "Done" or "Skip" in a window that opened by itself, the next addon whose setup is still open opens at once (not in combat); a setup opened with `/sem setup <id>` does not chain. New `/sem setup reset [id]` (and `lib:ResetSetup([id])`) forgets "done" so the windows open by themselves again at the next login or after /reload.

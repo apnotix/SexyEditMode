@@ -5,6 +5,10 @@ if not (lib and lib.RegisterNews) then return end
 
 lib:RegisterNews("SexyEditMode", {
 	color = { 0.71, 0.55, 1 },
+	{ v = "1.0.9",
+		{ "Fehlerfenster", "„/sem errors“ öffnet jetzt ein Fenster mit Spielversion, geladenen Sexy-Addons und allen Fehlern samt Aufrufliste. „Alles kopieren“ markiert den Text, dann Strg+C. „/sem errors chat“ schreibt die Liste wie bisher in den Chat.",
+		  "Error window", "\"/sem errors\" now opens a window with the game version, loaded Sexy addons and all errors with their call stack. \"Copy all\" selects the text, then press Ctrl+C. \"/sem errors chat\" prints the list in the chat as before." },
+	},
 	{ v = "1.0.8",
 		{ "Ersteinrichtung mit Kacheln", "Beim ersten Start fragt ein Fenster, was angezeigt werden soll: je Fenster eine Kachel mit seiner Vorschau (Klick = ein oder aus), dazu Auswahlkacheln mit Bild. Danach öffnet sich gleich das nächste Addon, das noch offen ist. Mit /sem setup öffnest du es wieder, mit /sem setup reset erscheint es beim nächsten Login von selbst.",
 		  "Setup with tiles", "On the first start a window asks what to show: a tile per window with its preview (click = on or off), plus choice tiles with a picture. Then the next addon that is still open follows. /sem setup opens it again, /sem setup reset makes it appear by itself at the next login." },

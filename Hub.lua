@@ -24,6 +24,8 @@ local L = {
 	menuRight = de and "Rechtsklick: Fenster entsperren" or "Right click: unlock frames",
 	empty = de and "Kein Sexy-Addon geladen." or "No Sexy addon loaded.",
 	pick = de and "Wähle links ein Fenster." or "Pick a window on the left.",
+	on = de and "Ein" or "On",
+	off = de and "Aus" or "Off",
 	other = de and "Sonstige" or "Other",
 	windows = de and "%d Fenster" or "%d windows",
 	applied = de and "Änderungen gelten sofort" or "Changes apply immediately",
@@ -303,6 +305,42 @@ local function CreateHub()
 	f.pageDesc:SetWidth(CONTENT_W)
 	f.pageDesc:SetJustifyH("LEFT")
 	f.pageDesc:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+	-- Ein/Aus-Schalter ganz rechts neben dem Titel (Register: power = { get, set, tip }): das Fenster oder die Funktion ganz abschalten
+	local pt = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	pt:SetSize(46, 22)
+	pt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -(HEAD_H + 16))
+	pt.knob = Solid(pt, "ARTWORK", { C.gold[1], C.gold[2], C.gold[3], 1 })
+	pt.knob:SetSize(16, 16)
+	pt.label = Text(pt, "GameFontHighlightSmall", 12)
+	pt.label:SetPoint("RIGHT", pt, "LEFT", -8, 0)
+	function pt:Update(entry)
+		local on = entry and entry.power and entry.power.get() and true or false
+		self.entry = entry
+		self.knob:ClearAllPoints()
+		self.knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
+		if self.SetBackdrop then
+			if on then Backdrop(self, { 0.1, 0.26, 0.15, 1 }, C.edge) else Backdrop(self, { 0.07, 0.05, 0.035, 1 }, C.edge) end
+		end
+		self.knob:SetColorTexture(on and C.gold[1] or C.muted[1], on and C.gold[2] or C.muted[2], on and C.gold[3] or C.muted[3], 1)
+		self.label:SetText(on and L.on or L.off)
+		self.label:SetTextColor(on and C.gold[1] or C.muted[1], on and C.gold[2] or C.muted[2], on and C.gold[3] or C.muted[3])
+	end
+	pt:SetScript("OnClick", function(self)
+		local e = self.entry
+		if not (e and e.power) then return end
+		e.power.set(not e.power.get())
+		lib:RefreshDialog()
+	end)
+	pt:SetScript("OnEnter", function(self)
+		local e = self.entry
+		if not (e and e.power and e.power.tip) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText(e.power.tip, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	pt:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	pt:Hide()
+	f.pageToggle = pt
 	-- Knopfgruppe unter dem Titel: ein Knopf je Abschnitt (Darstellung, Verhalten, Andocken, ...), darunter nur dessen Einstellungen
 	f.groupSel = {}
 	f.tabBtns = {}
@@ -2204,6 +2242,7 @@ end
 function lib:BuildContent(resetScroll)
 	local hub, entry = self.hub, self.hubSelected
 	if not hub then return end
+	hub.pageToggle:Hide()
 	if hub.query and hub.query ~= "" then self.hubProfiles = nil end   -- eine Suche beendet die Seite Profile
 	ProfileMode(self, self.hubProfiles and true or false)
 	if self.hubProfiles then return end
@@ -2222,6 +2261,7 @@ function lib:BuildContent(resetScroll)
 	local a = self.addons[entry.addon or "_other"]
 	hub.pageTitle:SetText(a and ShortName(entry, a.title) or entry.name)
 	hub.pageDesc:SetText(entry.description or "")
+	if entry.power then hub.pageToggle:Update(entry); hub.pageToggle:Show() end
 	local groups = EntryGroups(entry)
 	local specs = EntryFlat(entry)
 	if #groups >= 2 then specs = groups[hub.groupSel[entry] or 1].specs end
@@ -2241,6 +2281,7 @@ function lib:RefreshHub()
 	for _, r in ipairs(self.hub.rows) do
 		if r.Update then r:Update() end
 	end
+	if self.hub.pageToggle:IsShown() then self.hub.pageToggle:Update(self.hub.pageToggle.entry) end
 	self:RedrawSample()   -- das Beispiel folgt jeder Änderung
 end
 

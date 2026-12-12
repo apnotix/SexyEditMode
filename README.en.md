@@ -60,7 +60,7 @@ SEM:RegisterSetup("MyAddon", { title = "Welcome", intro = "...",
 |---|---|
 | `/sem` | Show or hide the settings window |
 | `/sem minimap` | Show or hide the minimap button |
-| `/sem errors` | Show the errors of the Sexy addons (`/sem errors clear` empties the list) |
+| `/sem errors` | Show the errors of the Sexy addons in a window you can copy from (`/sem errors chat` in the chat, `/sem errors clear` empties the list) |
 | `/sem cpu` / `/sem mem` | CPU time (first `/sem cpu on` and `/reload`) and memory of the Sexy addons |
 | `/sem check` | Checks whether preview and settings of every window match (parts without a setting, settings without a part) |
 | `/sem setup [addon]` | Open the first-time setup of an addon (`/sem setup reset [addon]` makes it appear by itself again at the next login) |

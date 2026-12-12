@@ -60,7 +60,7 @@ SEM:RegisterSetup("MeinAddon", { title = "Willkommen", intro = "...",
 |---|---|
 | `/sem` | Einstellungsfenster ein-/ausblenden |
 | `/sem minimap` | Minimap-Knopf ein-/ausblenden |
-| `/sem errors` | Fehler der Sexy-Addons anzeigen (`/sem errors clear` leert die Liste) |
+| `/sem errors` | Fehler der Sexy-Addons in einem Fenster anzeigen und kopieren (`/sem errors chat` im Chat, `/sem errors clear` leert die Liste) |
 | `/sem cpu` / `/sem mem` | CPU-Zeit (erst `/sem cpu on` und `/reload`) und Speicher der Sexy-Addons |
 | `/sem check` | Prüft, ob Vorschau und Einstellungen jedes Fensters zusammenpassen (Teile ohne Einstellung, Einstellungen ohne Teil) |
 | `/sem setup [Addon]` | Ersteinrichtung eines Addons öffnen (`/sem setup reset [Addon]` lässt sie beim nächsten Einloggen wieder von selbst erscheinen) |
