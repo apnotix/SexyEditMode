@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.10
+
+- First-time setup: an addon can raise the `version` of its setup. Whoever finished it with a lower version gets the window once more at the next login: tiles with `since` (= the version that brought them) carry the tag NEW, and the title and the text say what is new (`updateIntro` replaces `intro`). Before, a setup that was done once never opened again, so new options stayed unseen. Library MINOR 138
+- Settings window: new theme colours `head` (titles, section headings, addon names), `mark` (check marks, slider handle), `button` and `buttonText` (the conspicuous "Unlock frames" button); a theme gives them with `head`, `mark`, `button`, `buttonText`, otherwise they follow the accent as before. Stars: titles and names in the text colour, check marks and the button in blue instead of gold. Library MINOR 137
+- Settings window: tooltips (addon list, sample parts, page switch, hints of rows) are an own frame in the window colours (surface, border, title and text colour) next to the element, instead of the game tooltip, which looked different per interface (e.g. Daylight UI) and sat over the window title. Library MINOR 136
+- Settings window and news page: the dark brown fills (fields, boxes, inputs, tracks, the addon list on the left, news cards, text colours) now follow the theme (new shared colours `field`, `well`, `rail`, `card`, derived from the window colours when a theme gives none); before they stayed brown in Stars and other themes. Library MINOR 135
+- Theme "Stars": new tabs (button groups such as Active / Hidden, the segments in the settings window, the lists): text only, the chosen one in white with the gold rim as a line below, the others muted, hover brightens. Library MINOR 134
+- Theme "Stars": labels (pills) get a fine border in their tone colour (45 %) instead of the black one
+- Badges in the title band can take a tone: `Style:Badge(bg, fs, "ok")` (default "warn"); the tone survives a theme change
+
 ## 1.0.3
 
 - Settings window: `Register(frame, { power = { get, set, tip } })` puts an On/Off switch at the top right next to the page title of that window (SexyLoot uses it to turn windows off completely). Library MINOR 133

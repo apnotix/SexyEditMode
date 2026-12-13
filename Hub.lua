@@ -55,6 +55,14 @@ local C = {
 	text = { 0.85, 0.80, 0.66 },
 	muted = { 0.71, 0.65, 0.53 },
 	sel = { 0.227, 0.169, 0.106, 1 },
+	field = { 0.07, 0.05, 0.035, 1 },    -- Fläche von Feldern, Kästchen, Knöpfen
+	well = { 0.04, 0.03, 0.02, 1 },      -- noch dunkler: Eingabefelder, Schienen
+	rail = { 0.082, 0.056, 0.036, 1 },   -- Leiste mit den Addons links
+	card = { 0.165, 0.125, 0.086, 1 },   -- Karten (Neuigkeiten)
+	head = { 0.91, 0.76, 0.42 },         -- Überschriften, Titel, Addon-Namen (Text)
+	mark = { 0.91, 0.76, 0.42 },         -- Häkchen der Kästchen, Regler-Griff
+	button = { 0.78, 0.63, 0.28 },       -- Fläche des auffälligen Knopfs (Verschieben)
+	buttonText = { 0.1, 0.07, 0.03 },    -- Schrift darauf
 }
 lib.hubColors = C   -- Style.lua überschreibt sie mit den Farben von Daylight UI ("Daylight UI übernehmen")
 
@@ -62,7 +70,7 @@ local TITLE_FONT = "Fonts\\MORPHEUS.TTF"   -- wie die Titel der Fenster (Spielsc
 local function BandTitle(fs, size)
 	lib.Style:SpaceTitle(fs)
 	fs:SetFont(lib.ownFonts and lib.ownFonts.title or TITLE_FONT, size, "OUTLINE")   -- Titelschrift des gemeinsamen Stils (Style.lua) oder Morpheus
-	fs:SetTextColor(C.gold[1], C.gold[2], C.gold[3])   -- Gold wie in den Fenstertiteln (mit Daylight UI dessen Akzent)
+	fs:SetTextColor(C.head[1], C.head[2], C.head[3])   -- Gold wie in den Fenstertiteln (mit Daylight UI dessen Akzent)
 end
 
 local W, H = 980, 660
@@ -80,6 +88,38 @@ local STAGE_PAD = 10
 lib.addons = lib.addons or {}         -- [id] = { id, title, version, icon }
 lib.addonOrder = lib.addonOrder or {}
 lib.hubRowCache = lib.hubRowCache or {}
+
+-- Tooltip des Einstellungsfensters: ein eigener Rahmen in den Farben des Fensters (Fläche, Rand, Titel- und Textfarbe), statt des Spiel-Tooltips,
+-- der je nach Oberfläche (z. B. Daylight UI) ganz anders aussieht und über dem Fenster an der falschen Stelle sitzt.
+-- side "RIGHT": rechts neben dem Element, mittig; "BELOW": unter dem Element, rechtsbündig. lines: Titel, dann weitere Zeilen (gedämpft).
+local hubTip
+local function Hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
+local function HideTip() if hubTip then hubTip:Hide() end end
+local function ShowTip(owner, side, ...)
+	if not hubTip then
+		hubTip = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		hubTip:SetFrameStrata("TOOLTIP")
+		hubTip:EnableMouse(false)
+		hubTip.fs = Text(hubTip, "GameFontHighlightSmall", 12)
+		hubTip.fs:SetPoint("TOPLEFT", 10, -8)
+		hubTip.fs:SetJustifyH("LEFT")
+		hubTip.fs:SetWidth(240)
+	end
+	local lines = { ... }
+	local out = {}
+	for i, t in ipairs(lines) do
+		out[i] = (i == 1 and Hex(C.title) or Hex(C.muted)) .. t .. "|r"
+	end
+	hubTip.fs:SetText(table.concat(out, "\n"))
+	local w = math.min(240, math.ceil(hubTip.fs:GetStringWidth()))
+	hubTip.fs:SetWidth(w + 2)
+	hubTip:SetSize(w + 22, math.ceil(hubTip.fs:GetStringHeight()) + 16)
+	Backdrop(hubTip, C.bg, C.edge)
+	hubTip:ClearAllPoints()
+	if side == "BELOW" then hubTip:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -6)
+	else hubTip:SetPoint("LEFT", owner, "RIGHT", 8, 0) end
+	hubTip:Show()
+end
 
 -- Anmelden ----------------------------------------------------------------------------
 
@@ -210,7 +250,7 @@ local function CreateHub()
 	box:SetHeight(math.floor((HEAD_H - 3) * 0.8))
 	box:SetPoint("LEFT", f.band, "LEFT", RAIL_W + SIDE_W + 19, 0)
 	box:SetPoint("RIGHT", close, "LEFT", -12, 0)
-	Backdrop(box, { 0.07, 0.048, 0.03, 1 }, { 0.42, 0.35, 0.24, 1 })
+	Backdrop(box, C.field, { 0.42, 0.35, 0.24, 1 })
 	local edit = CreateFrame("EditBox", nil, box)
 	edit:SetPoint("TOPLEFT", 8, 0)
 	edit:SetPoint("BOTTOMRIGHT", -22, 0)
@@ -263,7 +303,7 @@ local function CreateHub()
 	lib.Style:OnRestyle(ApplySearch)
 
 	-- Leiste ganz links: ein Eintrag je Addon mit Symbol und Name
-	f.railBg = Solid(f, "BACKGROUND", { 0.082, 0.056, 0.036, 1 }, 0)
+	f.railBg = Solid(f, "BACKGROUND", C.rail, 0)
 	f.railBg:SetPoint("TOPLEFT", 3, -HEAD_H - 1)
 	f.railBg:SetPoint("BOTTOMLEFT", 3, FOOT_H)
 	f.railBg:SetWidth(RAIL_W)
@@ -319,7 +359,7 @@ local function CreateHub()
 		self.knob:ClearAllPoints()
 		self.knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
 		if self.SetBackdrop then
-			if on then Backdrop(self, { 0.1, 0.26, 0.15, 1 }, C.edge) else Backdrop(self, { 0.07, 0.05, 0.035, 1 }, C.edge) end
+			if on then Backdrop(self, { 0.1, 0.26, 0.15, 1 }, C.edge) else Backdrop(self, C.field, C.edge) end
 		end
 		self.knob:SetColorTexture(on and C.gold[1] or C.muted[1], on and C.gold[2] or C.muted[2], on and C.gold[3] or C.muted[3], 1)
 		self.label:SetText(on and L.on or L.off)
@@ -334,11 +374,9 @@ local function CreateHub()
 	pt:SetScript("OnEnter", function(self)
 		local e = self.entry
 		if not (e and e.power and e.power.tip) then return end
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-		GameTooltip:SetText(e.power.tip, 1, 1, 1, 1, true)
-		GameTooltip:Show()
+		ShowTip(self, "BELOW", e.power.tip)
 	end)
-	pt:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	pt:SetScript("OnLeave", HideTip)
 	pt:Hide()
 	f.pageToggle = pt
 	-- Knopfgruppe unter dem Titel: ein Knopf je Abschnitt (Darstellung, Verhalten, Andocken, ...), darunter nur dessen Einstellungen
@@ -422,8 +460,8 @@ local function CreateHub()
 	edit:SetPoint("BOTTOMLEFT", 18, 11)
 	edit.text:SetFont((lib.ownFonts and lib.ownFonts.text) or ui.TEXT_FONT or STANDARD_TEXT_FONT, 13, "")
 	-- auffälliger als die übrigen Knöpfe: goldene Fläche mit dunkler Schrift
-	edit.bg:SetColorTexture(C.gold[1] * 0.86, C.gold[2] * 0.83, C.gold[3] * 0.67, 1)   -- Gold, mit Daylight UI dessen Akzent
-	edit.text:SetTextColor(0.1, 0.07, 0.03)
+	edit.bg:SetColorTexture(C.button[1], C.button[2], C.button[3], 1)   -- Gold, mit Daylight UI dessen Akzent
+	edit.text:SetTextColor(C.buttonText[1], C.buttonText[2], C.buttonText[3])
 	edit.hl:SetColorTexture(1, 1, 1, 0.22)
 	-- Verschiebe-Modus für alle Fenster aller Sexy-Addons (der Filter in der Leiste schränkt bei Bedarf ein)
 	edit:SetScript("OnClick", function()
@@ -500,11 +538,9 @@ local function Decorate(row, spec, noLine)
 	if spec.tooltip and row.EnableMouse then
 		row:EnableMouse(true)
 		row:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(spec.tooltip, 1, 1, 1, 1, true)
-			GameTooltip:Show()
+			ShowTip(self, "RIGHT", spec.tooltip)
 		end)
-		row:SetScript("OnLeave", GameTooltip_Hide)
+		row:SetScript("OnLeave", HideTip)
 	end
 	return row.label
 end
@@ -513,7 +549,7 @@ function HUBROWS.header(parent, spec)
 	local row = CreateFrame("Frame", nil, parent)
 	row.text = Text(row, "GameFontNormal", 14)
 	row.text:SetPoint("BOTTOMLEFT", 2, 8)
-	row.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	row.text:SetTextColor(C.head[1], C.head[2], C.head[3])
 	row.text:SetText(spec.name or "")
 	row.line = Solid(row, "BACKGROUND", { C.edge[1], C.edge[2], C.edge[3], 0.55 })
 	row.line:SetPoint("BOTTOMLEFT")
@@ -546,8 +582,8 @@ function HUBROWS.check(parent, spec)
 	row.box:SetSize(22, 22)
 	row.box:SetPoint("RIGHT", -4, 0)
 	Outline(row.box)
-	Solid(row.box, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-	row.mark = Solid(row.box, "OVERLAY", { C.gold[1], C.gold[2], C.gold[3], 1 })
+	Solid(row.box, "BORDER", C.field):SetAllPoints()
+	row.mark = Solid(row.box, "OVERLAY", { C.mark[1], C.mark[2], C.mark[3], 1 })
 	row.mark:SetPoint("TOPLEFT", 4, -4)
 	row.mark:SetPoint("BOTTOMRIGHT", -4, 4)
 	function row:Update() self.mark:SetShown(spec.get() and true or false) end
@@ -575,19 +611,19 @@ function HUBROWS.slider(parent, spec)
 	row.value:SetPoint("RIGHT", -4, 0)
 	row.value:SetWidth(52)
 	row.value:SetJustifyH("RIGHT")
-	row.value:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	row.value:SetTextColor(C.head[1], C.head[2], C.head[3])
 	local s = CreateFrame("Slider", nil, row)
 	s:SetOrientation("HORIZONTAL")
 	s:SetPoint("RIGHT", row.value, "LEFT", -14, 0)
 	s:SetSize(200, 16)
-	local track = Solid(s, "BACKGROUND", { 0.04, 0.03, 0.02, 1 })
+	local track = Solid(s, "BACKGROUND", C.well)
 	track:SetPoint("LEFT")
 	track:SetPoint("RIGHT")
 	track:SetHeight(4)
 	s:SetThumbTexture("Interface\\Buttons\\WHITE8x8")
 	local thumb = s:GetThumbTexture()
 	thumb:SetSize(10, 16)
-	thumb:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+	thumb:SetVertexColor(C.mark[1], C.mark[2], C.mark[3], 1)
 	s:SetMinMaxValues(spec.min, spec.max)
 	s:SetValueStep(spec.step or 1)
 	if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
@@ -665,7 +701,7 @@ function HUBROWS.select(parent, spec)
 				if b.FitWidth then b.FitWidth(14, 56) end
 				w = b:GetWidth()
 			else
-				b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+				b.bg = Solid(b, "BORDER", C.field)
 				b.bg:SetAllPoints()
 				b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 				b.hl:SetAllPoints()
@@ -700,7 +736,7 @@ function HUBROWS.select(parent, spec)
 		b:SetSize(230, 26)
 		b:SetPoint("RIGHT", -4, 0)
 		b.edge = Outline(b)
-		b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+		b.bg = Solid(b, "BORDER", C.field)
 		b.bg:SetAllPoints()
 		b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 		b.hl:SetAllPoints()
@@ -711,7 +747,7 @@ function HUBROWS.select(parent, spec)
 		b.text:SetWordWrap(false)
 		b.arrow = Text(b, "GameFontNormalSmall")
 		b.arrow:SetPoint("RIGHT", -8, 0)
-		b.arrow:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+		b.arrow:SetTextColor(C.head[1], C.head[2], C.head[3])
 		b.arrow:SetText("v")
 		lib.Style:Select(b)   -- Daylight UI übernehmen: Auswahlfeld im Look von Daylight UI
 		b:SetScript("OnClick", function(self) ui.OpenSelectMenu(self, spec) end)
@@ -912,7 +948,7 @@ function HUBROWS.button(parent, spec)
 	b:SetPoint("LEFT", 2, 0)
 	b:SetHeight(28)
 	b.edge = Outline(b)
-	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg = Solid(b, "BORDER", C.field)
 	b.bg:SetAllPoints()
 	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 	b.hl:SetAllPoints()
@@ -942,11 +978,11 @@ function HUBROWS.link(parent, spec)
 	Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 }):SetAllPoints()
 	b.text = Text(b, "GameFontNormal", 13)
 	b.text:SetPoint("LEFT", 10, 0)
-	b.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	b.text:SetTextColor(C.head[1], C.head[2], C.head[3])
 	b.text:SetText(spec.name or "")
 	b.arrow = Text(b, "GameFontNormal", 13)
 	b.arrow:SetPoint("RIGHT", -10, 0)
-	b.arrow:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	b.arrow:SetTextColor(C.head[1], C.head[2], C.head[3])
 	b.arrow:SetText(">>")
 	b:SetScript("OnClick", function()
 		local f = spec.frame
@@ -971,7 +1007,7 @@ function HUBROWS.input(parent, spec)
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetMaxLetters(spec.maxLetters or 120)
 	local boxEdge = Outline(box)
-	local boxFill = Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	local boxFill = Solid(box, "BORDER", C.field)
 	boxFill:SetAllPoints()
 	-- Daylight UI übernehmen: Eingabefeld im Look von Daylight UI
 	if lib.Style:InputLook(box) then boxEdge:Hide(); boxFill:Hide() end
@@ -1004,7 +1040,7 @@ function HUBROWS.buttonrow(parent, spec)
 	b:SetSize(110, 26)
 	b:SetPoint("RIGHT", -4, 0)
 	b.edge = Outline(b)
-	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg = Solid(b, "BORDER", C.field)
 	b.bg:SetAllPoints()
 	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 	b.hl:SetAllPoints()
@@ -1046,7 +1082,7 @@ function HUBROWS.keybind(parent, spec)
 		x:SetSize(26, 26)
 		x:SetPoint("RIGHT", -4, 0)
 		x.edge = Outline(x)
-		x.bg = Solid(x, "BORDER", { 0.07, 0.05, 0.035, 1 })
+		x.bg = Solid(x, "BORDER", C.field)
 		x.bg:SetAllPoints()
 		x.hl = Solid(x, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 		x.hl:SetAllPoints()
@@ -1064,7 +1100,7 @@ function HUBROWS.keybind(parent, spec)
 	b:SetSize(210, 26)
 	b:SetPoint("RIGHT", right, 0)
 	b.edge = Outline(b)
-	b.bg = Solid(b, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	b.bg = Solid(b, "BORDER", C.field)
 	b.bg:SetAllPoints()
 	b.hl = Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.08 })
 	b.hl:SetAllPoints()
@@ -1080,10 +1116,10 @@ function HUBROWS.keybind(parent, spec)
 		local key = spec.get and spec.get()
 		if waiting then
 			b.text:SetText(lib.L.pressKey)
-			b.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+			b.text:SetTextColor(C.head[1], C.head[2], C.head[3])
 		elseif key and key ~= "" then
 			b.text:SetText(key)
-			b.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+			b.text:SetTextColor(C.head[1], C.head[2], C.head[3])
 		else
 			b.text:SetText(lib.L.unbound)
 			b.text:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
@@ -1107,7 +1143,7 @@ function HUBROWS.edit(parent, spec)
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetMaxLetters(80)
 	local boxEdge = Outline(box)
-	local boxFill = Solid(box, "BORDER", { 0.07, 0.05, 0.035, 1 })
+	local boxFill = Solid(box, "BORDER", C.field)
 	boxFill:SetAllPoints()
 	if lib.Style:InputLook(box) then boxEdge:Hide(); boxFill:Hide() end   -- Daylight UI übernehmen
 	local add = CreateFrame("Button", nil, row)
@@ -1153,7 +1189,7 @@ function HUBROWS.masterdetail(parent, spec)
 
 	local function Box(frame)
 		Outline(frame)
-		Solid(frame, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
+		Solid(frame, "BORDER", C.field):SetAllPoints()
 	end
 
 	local function Scroller(owner, w, h, x, y)
@@ -1196,7 +1232,7 @@ function HUBROWS.masterdetail(parent, spec)
 	box:SetTextInsets(8, 8, 0, 0)
 	box:SetMaxLetters(80)
 	Outline(box)
-	Solid(box, "BORDER", { 0.04, 0.03, 0.02, 1 }):SetAllPoints()
+	Solid(box, "BORDER", C.well):SetAllPoints()
 	local hint = Text(box, "GameFontHighlightSmall", 12)
 	hint:SetPoint("LEFT", 8, 0)
 	hint:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
@@ -1225,7 +1261,7 @@ function HUBROWS.masterdetail(parent, spec)
 		b = CreateFrame("Button", nil, leftContent)
 		b:SetSize(LIST_W - 8, ITEM_H)
 		b:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
-		b.bg = Solid(b, "BACKGROUND", { 0.227, 0.169, 0.106, 1 })
+		b.bg = Solid(b, "BACKGROUND", C.sel)
 		b.bg:SetAllPoints()
 		b.bar = Solid(b, "ARTWORK", { C.gold[1], C.gold[2], C.gold[3], 1 })
 		b.bar:SetPoint("TOPLEFT")
@@ -1266,8 +1302,8 @@ function HUBROWS.masterdetail(parent, spec)
 		r.box:SetSize(16, 16)
 		r.box:SetPoint("LEFT", 4, 0)
 		Outline(r.box)
-		Solid(r.box, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
-		r.mark = Solid(r.box, "OVERLAY", { C.gold[1], C.gold[2], C.gold[3], 1 })
+		Solid(r.box, "BORDER", C.field):SetAllPoints()
+		r.mark = Solid(r.box, "OVERLAY", { C.mark[1], C.mark[2], C.mark[3], 1 })
 		r.mark:SetPoint("TOPLEFT", 3, -3)
 		r.mark:SetPoint("BOTTOMRIGHT", -3, 3)
 		r.text = Text(r, "GameFontHighlight", 12)
@@ -1396,7 +1432,7 @@ function HUBROWS.position(parent, spec, entry)
 		ui.Face(e, "GameFontHighlight")
 		e:SetJustifyH("CENTER")
 		Outline(e)
-		Solid(e, "BORDER", { 0.07, 0.05, 0.035, 1 }):SetAllPoints()
+		Solid(e, "BORDER", C.field):SetAllPoints()
 		local fs = Text(row, "GameFontNormalSmall")
 		fs:SetPoint("RIGHT", e, "LEFT", -8, 0)
 		fs:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
@@ -1482,11 +1518,9 @@ local function RailItem(parent)
 	end)
 	b:SetScript("OnEnter", function(self)
 		if not self.title then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.title)
-		GameTooltip:Show()
+		ShowTip(self, "RIGHT", self.title)
 	end)
-	b:SetScript("OnLeave", GameTooltip_Hide)
+	b:SetScript("OnLeave", HideTip)
 	lib.Style:Hover(b)   -- Daylight UI übernehmen
 	return b
 end
@@ -2001,14 +2035,11 @@ function lib:RedrawSample()
 					SampleEdge(b)
 					b:SetScript("OnEnter", function(self)
 						for _, e in ipairs(self.edges) do e:Show() end
-						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-						GameTooltip:SetText(self.partName or "")
-						GameTooltip:AddLine(L.sampleTip, 0.7, 0.7, 0.7)
-						GameTooltip:Show()
+						ShowTip(self, "RIGHT", self.partName or "", L.sampleTip)
 					end)
 					b:SetScript("OnLeave", function(self)
 						for _, e in ipairs(self.edges) do e:SetShown(self.lit:IsShown()) end
-						GameTooltip_Hide()
+						HideTip()
 					end)
 					b:SetScript("OnClick", function(self) lib:HubJump(lib.hubSelected, self.jump) end)
 					host.spots[n] = b
@@ -2161,7 +2192,7 @@ function lib:BuildNav()
 		h.text:SetPoint("RIGHT", -8, 0)
 		if big then
 			ui.Face(h.text, "GameFontNormal")
-			h.text:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+			h.text:SetTextColor(C.head[1], C.head[2], C.head[3])
 		else
 			ui.Face(h.text, "GameFontNormalSmall")
 			h.text:SetTextColor(C.muted[1], C.muted[2], C.muted[3])

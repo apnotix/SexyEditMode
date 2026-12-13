@@ -235,6 +235,7 @@ local function PillOutline(tex)
 		if tex[name] then pcall(hooksecurefunc, tex, name, Sync) end
 	end
 	tex.semOutline = true
+	tex.semOutlineEdges = edges   -- ein Theme darf den Rand färben (Zeichner "Pill"); S:Pill setzt ihn vorher wieder auf Schwarz
 	Sync()
 end
 
@@ -263,10 +264,13 @@ end
 
 -- Badge im Titelband (Gebiet, Uhrzeit, Zähler): ein Look für alle Addons, der des Etiketts "N Unterschiede" in SexyQuestHelper: eine Pille im
 -- Ton "warn" (Fläche mit einem Hauch Bernstein, Schrift in der Tonfarbe) mit dünnem schwarzem Rand; bei einem Themewechsel malt lib:Restyle sie neu.
-function S:Badge(bg, fs)
+-- toneName ("ok", "warn", "grey" ...) färbt das Badge nach seinem Zustand (z. B. "N bereit" grün); ohne Angabe gilt "warn".
+function S:Badge(bg, fs, toneName)
 	if not (bg and fs) then return end
 	reg.Badge[bg] = fs
-	local tone = lib.ui.TONES and lib.ui.TONES.warn
+	if toneName then bg.semBadgeTone = toneName end   -- beim Themewechsel (lib:Restyle) bleibt der Ton erhalten
+	local tones = lib.ui.TONES
+	local tone = tones and (tones[bg.semBadgeTone or "warn"] or tones.warn)
 	if not tone then return end
 	S:Pill(bg, tone)
 	fs:SetTextColor(tone.fg[1], tone.fg[2], tone.fg[3])
@@ -278,6 +282,9 @@ function S:Outline(tex) if tex then pcall(PillOutline, tex) end end
 -- Pille (Etikett) malen: das Theme kann sie ersetzen, sonst die gefüllte Fläche des Tons (die Töne selbst kommen aus der Palette)
 function S:Pill(tex, tone)
 	if tex then pcall(PillOutline, tex) end
+	if tex and tex.semOutlineEdges then
+		for _, t in ipairs(tex.semOutlineEdges) do t:SetColorTexture(0, 0, 0, 0.55) end   -- schwarzer Standardrand; der Zeichner des Themes färbt ihn ggf. neu
+	end
 	S:Surface(tex, "pill")   -- das Theme kann die Fläche der Pille formen (z. B. abgerundet)
 	local f = Painter("Pill")
 	if f then return Safe("Pill", f, tex, tone) end
@@ -684,6 +691,7 @@ function lib:RegisterColorTheme(id, o)
 		hub = {
 			bg = o.BG, edge = o.EDGE, band = o.BAND, side = o.side or o.BAND, line = o.line or o.EDGE, sel = o.sel or o.ROWBG,
 			text = o.text or o.TITLE, muted = o.muted or o.grey or { 0.60, 0.60, 0.64 }, title = { 1, 1, 1 }, gold = o.ACCENT,
+				head = o.head, mark = o.mark, button = o.button, buttonText = o.buttonText,
 		},
 	}
 	local def = {

@@ -654,6 +654,21 @@ local function ApplyPalette()
 		end
 	end
 
+	-- Flächen, die ein Theme nicht einzeln angibt (Felder, Eingaben, Addon-Leiste, Karten), werden aus den Farben des Fensters abgeleitet,
+	-- damit im Einstellungsfenster kein Braun des Standardlooks stehen bleibt
+	local ph = pal.hub
+	if ph and ph.band then
+		local band = ph.band
+		ph.field = ph.field or { band[1], band[2], band[3] }
+		ph.well = ph.well or { band[1] * 0.7, band[2] * 0.7, band[3] * 0.7 }
+		ph.rail = ph.rail or ph.side or { band[1], band[2], band[3] }
+		ph.card = ph.card or ph.sel or { band[1], band[2], band[3] }
+		local g = ph.gold or { 0.91, 0.76, 0.42 }
+		ph.head = ph.head or g
+		ph.mark = ph.mark or g
+		ph.button = ph.button or { g[1] * 0.86, g[2] * 0.83, g[3] * 0.67 }
+	end
+
 	-- die Farben des Einstellungsfensters (Hub.lua)
 	local hub = lib.hubColors
 	if hub then

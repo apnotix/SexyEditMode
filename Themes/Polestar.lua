@@ -80,8 +80,61 @@ local function Preview(card, win, band)
 	end
 end
 
+local FONT = MEDIA .. "fonts\\Inter.ttf"
+local EDGE = { 0.190, 0.210, 0.280 }   -- wie EDGE des Themes unten
+local TEXT_ON, TEXT_OFF, TEXT_HOVER = { 0.967, 0.974, 0.991 }, { 0.606, 0.637, 0.726 }, { 0.80, 0.83, 0.90 }
+
+-- Reiter (Button-Gruppe: Aktiv / Ausgeblendet, Reiter im Hub und in den Listen): nur Text, gewählt in Weiß mit dem Gold-Rim als Linie darunter
+-- (derselbe Verlauf wie oben am Fenster), sonst gedämpft; unter jedem Reiter eine feine Grundlinie in der Farbe der Trennlinien.
+-- Vertrag wie bei lib:DaylightTab: Pick(an), FitWidth(Rand, Mindestbreite), SetOff(aus), .text; Klick per SetScript("OnClick").
+local function Tab(parent, text)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(24)
+	b:RegisterForClicks("LeftButtonUp")
+	b.text = b:CreateFontString(nil, "OVERLAY")
+	b.text:SetFont(FONT, 12, "")
+	b.text:SetPoint("CENTER", 0, 1)
+	b.text:SetText(text or "")
+	local base = b:CreateTexture(nil, "ARTWORK", nil, 1)
+	base:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -1, 0)
+	base:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, 0)
+	base:SetHeight(1)
+	base:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], 1)
+	local left, right = b:CreateTexture(nil, "ARTWORK", nil, 2), b:CreateTexture(nil, "ARTWORK", nil, 2)
+	left:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); left:SetPoint("BOTTOMRIGHT", b, "BOTTOM", 0, 0); left:SetHeight(2)
+	right:SetPoint("BOTTOMLEFT", b, "BOTTOM", 0, 0); right:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0); right:SetHeight(2)
+	left:SetTexture(WHITE); right:SetTexture(WHITE)
+	lib.SetGradient(left, "HORIZONTAL", Rgba(GOLD, 0), Rgba(GOLD_HI, 0.95))
+	lib.SetGradient(right, "HORIZONTAL", Rgba(GOLD_HI, 0.95), Rgba(GOLD, 0))
+	local state = { on = false, off = false }
+	local function Paint()
+		local c = state.off and { 0.38, 0.40, 0.48 } or (state.on and TEXT_ON) or (state.hover and TEXT_HOVER) or TEXT_OFF
+		b.text:SetTextColor(c[1], c[2], c[3])
+		left:SetShown(state.on and not state.off)
+		right:SetShown(state.on and not state.off)
+	end
+	b.Pick = function(on) state.on = on and true or false; Paint() end
+	b.SetOff = function(off) state.off = off and true or false; Paint() end
+	b.FitWidth = function(pad, min) b:SetWidth(math.max(min or 0, math.ceil(b.text:GetStringWidth()) + (pad or 24))) end
+	b:SetScript("OnEnter", function() state.hover = true; Paint() end)
+	b:SetScript("OnLeave", function() state.hover = false; Paint() end)
+	Paint()
+	b.FitWidth(24, 60)
+	return b
+end
+
 lib:RegisterColorTheme("polestar", {
 	preview = Preview,
+	painters = {
+		Tab = Tab,
+		-- Etikett (Pille): Fläche im Ton, dazu ein feiner Rand in der Tonfarbe (45 %) statt des schwarzen
+		Pill = function(tex, tone)
+			lib.ui.PaintTone(tex, tone)
+			if tex.semOutlineEdges then
+				for _, t in ipairs(tex.semOutlineEdges) do t:SetColorTexture(tone.fg[1], tone.fg[2], tone.fg[3], 0.45) end
+			end
+		end,
+	},
 	name = "Stars",
 	BG = { 0.095, 0.115, 0.178 },       -- bg: die Fensterfläche
 	EDGE = { 0.190, 0.210, 0.280 },     -- Badges, Linien, Knopfränder: die Weißlasur (10 %) über der Fläche
@@ -95,6 +148,11 @@ lib:RegisterColorTheme("polestar", {
 	side = { 0.072, 0.088, 0.140 }, line = { 0.140, 0.165, 0.250 }, sel = { 0.139, 0.166, 0.249 },                      -- sidebar, panelAlt
 	text = { 0.967, 0.974, 0.991 }, muted = { 0.606, 0.637, 0.726 },                                                    -- text, textMuted
 	layers = LAYERS,
+	-- Einstellungsfenster: Titel und Namen in der Textfarbe, Häkchen und der auffällige Knopf in Blau (der Dunst des Himmels) statt Gold
+	head = { 0.967, 0.974, 0.991 },
+	mark = { 0.50, 0.63, 0.98 },
+	button = { 0.29, 0.376, 0.667 },
+	buttonText = { 0.967, 0.974, 0.991 },
 	flatBars = true,
 	font = "Interface\\AddOns\\SexyEditMode\\media\\fonts\\Inter.ttf",
 })
