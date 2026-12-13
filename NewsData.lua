@@ -5,6 +5,14 @@ if not (lib and lib.RegisterNews) then return end
 
 lib:RegisterNews("SexyEditMode", {
 	color = { 0.71, 0.55, 1 },
+	{ v = "1.0.10",
+		{ "Ersteinrichtung: Neuerungen", "Erhöht ein Addon die Version seiner Einrichtung, öffnet sich das Fenster beim nächsten Login noch einmal. Neue Kacheln tragen das Etikett NEU, der Text darüber sagt, was seit deiner letzten Einrichtung dazugekommen ist.",
+		  "Setup: what is new", "If an addon raises the version of its setup, the window opens once more at the next login. New tiles carry the tag NEW, and the text above says what was added since your last setup." },
+		{ "Stars: Reiter und Etiketten", "Im Theme Stars sind Button-Gruppen (Aktiv / Ausgeblendet, Reiter im Einstellungsfenster) jetzt nur Text: der gewählte Reiter ist weiß mit der goldenen Linie des Fensterkopfs darunter, die anderen sind gedämpft. Etiketten und Badges haben einen feinen Rand in der Farbe ihres Tons.",
+		  "Stars: tabs and labels", "In the Stars theme button groups (Active / Hidden, tabs in the settings window) are now plain text: the chosen tab is white with the gold line of the window head below it, the others are muted. Labels and badges have a fine border in the colour of their tone." },
+		{ "Einstellungsfenster in Theme-Farben", "Felder, Eingaben, die Addon-Leiste links und die Karten der Neuigkeiten folgen jetzt dem Theme; vorher blieb dort das Braun des Standardlooks stehen.",
+		  "Settings window in theme colours", "Fields, inputs, the addon list on the left and the news cards now follow the theme; before, the brown of the default look stayed there." },
+	},
 	{ v = "1.0.9",
 		{ "Ein/Aus-Schalter", "Ein Addon kann einem Fenster im Einstellungsfenster einen Ein/Aus-Schalter geben: er sitzt ganz rechts neben dem Seitentitel (SexyLoot schaltet damit Fenster ganz ab).",
 		  "On/Off switch", "An addon can give a window an On/Off switch in the settings window: it sits at the far right next to the page title (SexyLoot uses it to turn windows off completely)." },

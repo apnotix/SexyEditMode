@@ -16,6 +16,9 @@ if not lib then return end
 --       smallColumns = 4, smallTitle = "Text",  -- optional: kleine Kacheln je Zeile; Überschrift über ihnen
 --       autoOpen = function() return true end,  -- optional: false = nicht von selbst öffnen (z. B. wer das Addon schon eingestellt hat); /sem setup geht immer
 --       onDone = function() end,                -- nach "Fertig"
+--       version = 2,                            -- optional (Standard 1): Stand der Einrichtung. Wer sie mit einer kleineren Nummer beendet hat, bekommt das Fenster beim nächsten
+--                                               -- Login noch einmal; Schalter mit since = 2 tragen dann das Etikett NEU (updateIntro = Text unter dem Titel statt intro)
+--       toggles = { { ..., since = 2 } }        -- optional: seit welcher version es den Schalter gibt
 --   })
 --   lib:OpenSetup(id)      öffnet das Fenster (auch /sem setup [id]); lib:SetupDone(id) sagt, ob es schon einmal beendet wurde
 --   lib:ResetSetup([id])   vergisst "fertig" (eines oder aller Addons; auch /sem setup reset [id]), damit sich das Fenster wieder von selbst öffnet
@@ -30,6 +33,10 @@ local L = {
 	off = de and "Aus" or "Off",
 	skip = de and "Überspringen" or "Skip",
 	later = de and "Alles weitere später unter /sem" or "More later under /sem",
+	new = de and "NEU" or "NEW",
+	eyebrowNew = de and "NEU IN DER EINRICHTUNG" or "NEW IN THE SETUP",
+	introNew = de and "Neu seit deiner letzten Einrichtung: die mit NEU markierten Kacheln. Alles andere bleibt, wie du es eingestellt hast."
+		or "New since your last setup: the tiles marked NEW. Everything else stays as you set it.",
 }
 
 lib.setups, lib.setupOrder = lib.setups or {}, lib.setupOrder or {}
@@ -39,15 +46,25 @@ function lib:RegisterSetup(id, spec)
 	self.setups[id] = spec
 end
 
-function lib:SetupDone(id)
+-- Bis zu welchem Stand wurde die Einrichtung beendet? 0 = noch nie; ältere Versionen speicherten nur "true" (= Stand 1)
+local function DoneVersion(id)
 	local d = SexyEditModeDB
-	return d and d.setupDone and d.setupDone[id] and true or false
+	local v = d and d.setupDone and d.setupDone[id]
+	if type(v) == "number" then return v end
+	return v and 1 or 0
+end
+
+-- Beendet, wenn der gespeicherte Stand die version der Einrichtung erreicht: erhöht ein Addon sie, öffnet sich das Fenster noch einmal
+function lib:SetupDone(id)
+	local spec = self.setups[id]
+	return DoneVersion(id) >= ((spec and spec.version) or 1)
 end
 
 local function MarkDone(id)
 	SexyEditModeDB = SexyEditModeDB or {}
 	SexyEditModeDB.setupDone = SexyEditModeDB.setupDone or {}
-	SexyEditModeDB.setupDone[id] = true
+	local spec = lib.setups[id]
+	SexyEditModeDB.setupDone[id] = (spec and spec.version) or true
 end
 
 local WHITE = "Interface/Buttons/WHITE8x8"
@@ -73,7 +90,7 @@ local function Heading(parent, size)
 	local C = lib.hubColors
 	local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	fs:SetFont(lib.ownFonts and lib.ownFonts.title or "Fonts/MORPHEUS.TTF", size, "OUTLINE")
-	fs:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+	fs:SetTextColor(C.head[1], C.head[2], C.head[3])
 	fs:SetJustifyH("LEFT")
 	return fs
 end
@@ -131,6 +148,12 @@ local function BuildTiles(f, spec, W, C)
 		b.hint:SetPoint("RIGHT", b, "RIGHT", -86, 0)
 		b.hint:SetWordWrap(false)
 		b.hint:SetText(t.hint or "")
+		if t.since then   -- Etikett NEU, solange es dem Spieler neu ist (f.ApplyNew)
+			b.newTag = Text(b, 10, C.gold, "OUTLINE")
+			b.newTag:SetPoint("LEFT", b.name, "LEFT", b.name:GetStringWidth() + 8, 0)
+			b.newTag:SetText(L.new)
+			b.newTag:Hide()
+		end
 		b.track = Solid(b, "ARTWORK", C.line)
 		b.track:SetSize(40, 20)
 		if isBig then b.track:SetPoint("TOPRIGHT", -14, -12) else b.track:SetPoint("RIGHT", -14, 0) end   -- kleine Kachel: Schalter vertikal mittig
@@ -353,6 +376,18 @@ local function Build(id, spec)
 	f.toggles, f.choices, f.hosts = {}, {}, {}
 	BuildTiles(f, spec, W, C)
 
+	-- Wer die Einrichtung schon mit einem älteren Stand beendet hat, sieht, was neu ist: Etikett NEU an den neuen Kacheln und ein anderer Text
+	function f:ApplyNew()
+		local seen = self.seen or 0
+		local returning = seen > 0 and ((spec.version or 1) > seen)
+		eyebrow:SetText(returning and L.eyebrowNew or L.eyebrow)
+		intro:SetText(returning and (spec.updateIntro or L.introNew) or (spec.intro or ""))
+		for i, t in ipairs(spec.toggles or {}) do
+			local b = self.toggles[i]
+			if b and b.newTag then b.newTag:SetShown(returning and t.since > seen) end
+		end
+	end
+
 	-- Fußleiste
 	local foot = Solid(f, "BACKGROUND", C.band, 1)
 	foot:SetPoint("BOTTOMLEFT", 1, 1)
@@ -421,6 +456,8 @@ function lib:OpenSetup(id, chain)
 		frames[id] = f
 	end
 	f.chain = chain and true or false
+	f.seen = DoneVersion(id)
+	f:ApplyNew()
 	f:Show()
 	f:Raise()
 	f:Refresh()

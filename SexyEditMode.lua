@@ -49,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 133
+local MAJOR, MINOR = "SexyEditMode-1.0", 138
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
