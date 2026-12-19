@@ -2,6 +2,7 @@
 
 ## 1.0.10
 
+- Console commands for all Sexy addons: `/sem hide|show|toggle|list [addon] [window]` (e.g. `/sem hide loot`, `/sem toggle harvester`); the addons use the same logic for their own commands (`/sl`, `/sqh`, `/si`, `/sh` + hide/show/toggle/list). New `lib:SlashWindows(addonId, msg)`. Library MINOR 141
 - Fix: "Copy all" in the error window no longer opens the "SexyEditMode has been blocked from an action" window (CopyToClipboard is blocked for addons); it selects the text, then Ctrl+C.
 - Daylight UI: the accent line along the top of a window ends before the curve of the rounded corners (distance at least 6 pixels and the corner radius of the shell) instead of running over it.
 - Edit Mode: dropping a window right next to another one docks it there (gap up to 14 pixels and edges or centres within 14 pixels, which the snapping already provides; shift while dragging or snapping off: no docking). The side (below, above, left, right) and the alignment (edge or centre) are taken from where it was dropped, and shown in the chat. Works across addons. Addons with their own docking (`dock = false`) get `onDropDock(targetEntry, side, align)`. A docking that would form a ring is refused by the game and now undone instead of raising an error.

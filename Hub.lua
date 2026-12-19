@@ -2424,6 +2424,22 @@ SlashCmdList.SEXYEDITMODE = function(msg)
 		return
 	end
 	if lib.Diagnose and lib:Diagnose(msg) then return end   -- errors, cpu, mem (Diagnose.lua)
+	-- /sem hide|show|toggle|list [Addon] [Fenster]: Fenster aller Sexy-Addons ein-/ausblenden
+	do
+		local cmd, rest = msg:match("^(%S+)%s*(.-)$")
+		if cmd == "hide" or cmd == "show" or cmd == "toggle" or cmd == "list" then
+			local first, tail = rest:match("^(%S+)%s*(.-)$")
+			local id
+			if first then
+				for aid in pairs(lib.addons or {}) do
+					local l = aid:lower()
+					if l == first or l:gsub("^sexy", "") == first then id = aid end
+				end
+			end
+			if id then rest = tail end
+			if lib:SlashWindows(id, cmd .. " " .. rest) then return end
+		end
+	end
 	if msg == "news" or msg == "neuigkeiten" then
 		lib:OpenNews()
 		return

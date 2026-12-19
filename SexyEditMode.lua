@@ -49,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 140
+local MAJOR, MINOR = "SexyEditMode-1.0", 141
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -2745,6 +2745,61 @@ function lib:Refresh() self:RefreshDialog() end
 -- Verweise zwischen Fenstern: im Hub bleibt man im Hub, sonst öffnet der kleine Edit-Mode-Dialog
 function lib:Navigate(entry)
 	if self.HubSelect and self:HubIsShown() then self:HubSelect(entry) else self:Select(entry) end
+end
+
+-- Konsolenbefehle: Fenster per Chat ein-/ausblenden ----------------------------------------------------
+-- lib:SlashWindows(addonId, msg): gemeinsame Umsetzung von "/<addon> hide|show|toggle|list [Fenster]" für alle Sexy-Addons.
+-- Gibt true zurück, wenn msg ein solcher Befehl war (dann hat sie schon geantwortet), sonst false. Ohne Fensternamen gelten
+-- alle Fenster des Addons; der Name darf ein Teil des Fensternamens sein (ohne Groß-/Kleinschreibung). addonId nil = alle Addons.
+local function WindowTitle(entry)
+	return (tostring(entry.name or ""):gsub("^.-:%s*", ""))
+end
+
+local function SlashSay(text)
+	print("|cffe8c26aSexyEditMode|r: " .. text)
+end
+
+function lib:SlashWindows(addonId, msg)
+	local cmd, rest = tostring(msg or ""):match("^%s*(%S+)%s*(.-)%s*$")
+	cmd = cmd and cmd:lower()
+	local mode = (cmd == "hide" or cmd == "aus" or cmd == "ausblenden") and "hide"
+		or (cmd == "show" or cmd == "an" or cmd == "einblenden") and "show"
+		or (cmd == "toggle" or cmd == "umschalten") and "toggle"
+		or (cmd == "list" or cmd == "windows" or cmd == "fenster") and "list"
+	if not mode then return false end
+	local filter = rest:lower()
+	local found = {}
+	for _, entry in ipairs(self.order) do
+		if entry.frame and entry.visibility and (not addonId or entry.addon == addonId) then
+			local title = WindowTitle(entry)
+			if filter == "" or filter == "all" or filter == "alle" or title:lower():find(filter, 1, true) then
+				found[#found + 1] = entry
+			end
+		end
+	end
+	if #found == 0 then
+		SlashSay(de and ("Kein passendes Fenster gefunden: " .. rest) or ("No matching window: " .. rest))
+		mode = "list"
+		found = {}
+		for _, entry in ipairs(self.order) do
+			if entry.frame and entry.visibility and (not addonId or entry.addon == addonId) then found[#found + 1] = entry end
+		end
+	end
+	for _, entry in ipairs(found) do
+		if mode ~= "list" then
+			local hidden
+			if mode == "toggle" then hidden = not entry.db.hidden else hidden = mode == "hide" end
+			entry.db.hidden = hidden or nil
+			UpdateVisibility(entry)
+		end
+		local prefix = (addonId and "" or ((entry.addon or "?") .. ": "))
+		SlashSay(("%s%s: %s"):format(prefix, WindowTitle(entry), entry.db.hidden and (de and "ausgeblendet" or "hidden") or (de and "sichtbar" or "visible")))
+	end
+	if mode ~= "list" then
+		self:RefreshOverlayLooks()
+		self:RefreshDialog()
+	end
+	return true
 end
 
 -- Gläserne Leiste: obere Hälfte mit hellem Glanz (oben am hellsten, mit scharfer Kante), untere Hälfte dunkler,
