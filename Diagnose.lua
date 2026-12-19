@@ -353,9 +353,8 @@ local function ShowErrors()
 		f.copy = ui.HeaderButton(f, T("Alles kopieren", "Copy all"), 130, 26)
 		f.copy:SetPoint("BOTTOMRIGHT", -12, 12)
 		f.copy:SetScript("OnClick", function()
-			-- ältere Clients: nur markieren; wo das Spiel eine Zwischenablage anbietet, geht es mit einem Klick
+			-- Nur markieren: CopyToClipboard ist für Addons gesperrt und löst selbst mit pcall das Fenster "Blockierte Aktion" aus
 			local copied = false
-			if type(CopyToClipboard) == "function" then copied = pcall(CopyToClipboard, f.report) end
 			f.edit:SetFocus()
 			f.edit:HighlightText()
 			f.hint:SetText(copied and T("In die Zwischenablage kopiert.", "Copied to the clipboard.") or T("Markiert: jetzt Strg+C drücken.", "Selected: now press Ctrl+C."))

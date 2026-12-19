@@ -49,7 +49,7 @@
 -- Gespeichert wird in opts.db: x, y (BOTTOMLEFT, UIParent), scale, hidden, hideInCombat, mouseover.
 -- Das Overlay ist frame.Selection (OnDragStart/OnDragStop lassen sich mit HookScript anhängen).
 
-local MAJOR, MINOR = "SexyEditMode-1.0", 138
+local MAJOR, MINOR = "SexyEditMode-1.0", 140
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -277,7 +277,11 @@ local function DockPlace(entry)
 	if InCombatLockdown() and f:IsProtected() then return true end
 	local point, rel, x, y = DockGeom(entry)
 	f:ClearAllPoints()
-	f:SetPoint(point, t.frame, rel, x, y)
+	-- eine Verankerung im Kreis (Fenster eines anderen Addons mit eigenem Andocken hängt an diesem) lehnt das Spiel ab
+	if not pcall(f.SetPoint, f, point, t.frame, rel, x, y) then
+		entry.db.dock = nil
+		return false
+	end
 	return true
 end
 
@@ -677,7 +681,21 @@ local function CreateOverlay(entry)
 		if lib.HideDragInfo then lib:HideDragInfo() end
 		SavePosition(entry)
 		entry.db.dock = nil   -- selbst verschoben: abgedockt
+		-- Direkt neben einem anderen Fenster losgelassen (Kanten bündig): daran andocken. Umschalt oder ohne Einrasten: nie.
+		local te, dside, dalign
+		if not IsShiftKeyDown() and lib.moveSnap ~= false and not next(entry.groupFrom or {}) and (entry.dock or entry.onDropDock) then
+			te, dside, dalign = lib:DropDockTarget(entry)
+		end
+		if te and entry.dock then
+			entry.db.dock = { target = te.key }
+			entry.db.dockSide, entry.db.dockAlign = dside, dalign
+		end
 		ApplyPosition(entry)
+		if te and not entry.dock and entry.onDropDock then entry.onDropDock(te, dside, dalign) end
+		if te then
+			local de = GetLocale() == "deDE"
+			print("|cffe8c26aSexyEditMode|r: " .. (de and "%s an %s angedockt" or "%s docked to %s"):format(entry.name, te.name))
+		end
 		if entry.onMoved then entry.onMoved(f) end
 		-- Mitglieder der Mehrfachauswahl ebenso festschreiben
 		for other in pairs(entry.groupFrom or {}) do
@@ -2203,6 +2221,48 @@ function lib:BuildDragCache(entry)
 	return c
 end
 
+-- Wo wurde das Fenster losgelassen? Direkt neben einem anderen (Abstand höchstens DOCK_NEAR, Kanten oder Mitten auf DOCK_ALIGN genau,
+-- das Einrasten sorgt dafür): liefert dessen Eintrag, die Seite (Fenster liegt UNTER/OBEN/LINKS/RECHTS vom Ziel) und die Ausrichtung.
+local DOCK_NEAR, DOCK_ALIGN = 14, 14
+function lib:DropDockTarget(entry)
+	local f = entry.frame
+	local L, B, w, h = Rect(f)
+	if not (L and w > 1) then return end
+	local best, bestScore
+	for other, e in pairs(self.entries) do
+		if other ~= f and e.key and not e.page and other:IsShown() and not DockLeads(e, entry) then
+			local ol, ob, ow, oh = Rect(other)
+			if ol and ow > 1 then
+				local cands = {}
+				if L < ol + ow and L + w > ol then   -- waagerecht überlappend: unter oder über dem Ziel, links/Mitte/rechts bündig
+					local diffs = { L - ol, (L + w / 2) - (ol + ow / 2), (L + w) - (ol + ow) }
+					cands[#cands + 1] = { "BOTTOM", ob - (B + h), diffs }
+					cands[#cands + 1] = { "TOP", B - (ob + oh), diffs }
+				end
+				if B < ob + oh and B + h > ob then   -- senkrecht überlappend: links oder rechts vom Ziel, oben/Mitte/unten bündig
+					local diffs = { (B + h) - (ob + oh), (B + h / 2) - (ob + oh / 2), B - ob }
+					cands[#cands + 1] = { "LEFT", ol - (L + w), diffs }
+					cands[#cands + 1] = { "RIGHT", L - (ol + ow), diffs }
+				end
+				for _, c in ipairs(cands) do
+					local gap, diffs = c[2], c[3]
+					if gap >= -2 and gap <= DOCK_NEAR then
+						local bi, bd = 1, math.abs(diffs[1])
+						for i = 2, 3 do if math.abs(diffs[i]) < bd then bi, bd = i, math.abs(diffs[i]) end end
+						if bd <= DOCK_ALIGN then
+							local score = math.max(gap, 0) + bd * 0.1
+							if not bestScore or score < bestScore then
+								best, bestScore = { e, c[1], ({ "START", "CENTER", "END" })[bi] }, score
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if best then return best[1], best[2], best[3] end
+end
+
 function lib:UpdateDragInfo(entry, left, bottom)
 	local de = GetLocale() == "deDE"
 	local f = entry.frame
@@ -2627,6 +2687,7 @@ function lib:Register(frame, opts)
 		scale = opts.scale ~= false,
 		visibility = opts.visibility ~= false,
 		onMoved = opts.onMoved,
+		onDropDock = opts.onDropDock,   -- Addons mit eigenem Andocken (dock = false): function(zielEintrag, seite, ausrichtung) nach dem Loslassen neben einem Fenster
 		onEditMode = opts.onEditMode,
 		hideWhenInvisible = opts.hideWhenInvisible,
 		group = opts.group,

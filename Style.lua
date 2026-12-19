@@ -282,10 +282,16 @@ function lib:SkinFrame(frame, on)
 			if not line then
 				line = frame:CreateTexture(nil, "OVERLAY", nil, 7)
 				line:SetTexture(FLAT)
-				line:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-				line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
 				frame.semAccent = line
 			end
+			-- Die Linie endet vor der Kurve der Ecken (wie die Linie der Fenster von Daylight UI: 6 Pixel Abstand, mindestens der Eckradius
+			-- der Hülle): bei abgerundeten Ecken ragte sie sonst über die Rundung hinaus. Mit jeder Auffrischung neu, die Rundung ist einstellbar.
+			local inset = 6
+			local look = shell.styleLook
+			if look and tonumber(look.cornerPx) then inset = math.max(inset, math.ceil(look.cornerPx)) end
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -2)
+			line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -2)
 			line:SetHeight(dl.LINE or 2)
 			line:Show()
 			if dl.PaintAccent then dl.PaintAccent(line, 1) end
