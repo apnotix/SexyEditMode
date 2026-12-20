@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.13
+
+- New-version notice for all Sexy addons (SexyEditMode, SexyLoot, SexyQuestHelper, SexyHarvester): every player sends the versions of their Sexy addons to the group and the guild; if someone has a newer one, a chat line "A new version is available v..." appears once per session and addon. `/sem version` shows the versions the addon could read. Library MINOR 142
+
 ## 1.0.10
 
 - Console commands for all Sexy addons: `/sem hide|show|toggle|list [addon] [window]` (e.g. `/sem hide loot`, `/sem toggle harvester`); the addons use the same logic for their own commands (`/sl`, `/sqh`, `/si`, `/sh` + hide/show/toggle/list). New `lib:SlashWindows(addonId, msg)`. Library MINOR 141
