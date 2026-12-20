@@ -2411,6 +2411,10 @@ SlashCmdList.SEXYEDITMODE = function(msg)
 		if lib.OpenProfiles then lib:OpenProfiles() end
 		return
 	end
+	if msg == "version" or msg == "ver" then
+		lib:PrintVersions()
+		return
+	end
 	if msg == "who" then
 		if lib.PrintCharInfo then lib:PrintCharInfo() end
 		return
@@ -2569,3 +2573,100 @@ f:SetScript("OnEvent", function(self)
 	})
 	if obj and not icon:IsRegistered("SexyEditMode") then icon:Register("SexyEditMode", obj, s) end
 end)
+
+-- Versionsabgleich der Sexy-Addons ---------------------------------------------------------------------------------------------
+-- Jeder Spieler sendet die Versionen seiner Sexy-Addons (## Version der .toc) an Gruppe und Gilde; ist die eines anderen neuer,
+-- erscheint einmal pro Sitzung und Addon eine Chatzeile. SexyInterrupter meldet das selbst und bleibt hier außen vor.
+-- Addons ohne lesbare Version (GetAddOnMetadata fehlt manchmal) machen nicht mit.
+local VER_PREFIX = "SexyVersions"
+local VER_SKIP = { SexyInterrupter = true }
+local VER_ADDONS = { "SexyEditMode", "SexyLoot", "SexyQuestHelper", "SexyHarvester" }
+local verNoticed = {}
+
+local function MetaVersion(name)
+	local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+	if not meta then return nil end
+	local ok, v = pcall(meta, name, "Version")
+	return ok and type(v) == "string" and v:match("^%d[%d%.]*$") or nil
+end
+
+local function VerNewer(a, b)   -- ist a neuer als b?
+	local pa, pb = {}, {}
+	for n in a:gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
+	for n in b:gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
+	for i = 1, math.max(#pa, #pb) do
+		local x, y = pa[i] or 0, pb[i] or 0
+		if x ~= y then return x > y end
+	end
+	return false
+end
+
+-- { [Addon] = Version } der geladenen Sexy-Addons dieses Spielers
+function lib:MyVersions()
+	local out = {}
+	for _, name in ipairs(VER_ADDONS) do
+		if self.addons[name] then
+			local v = MetaVersion(name)
+			if v then out[name] = v end
+		end
+	end
+	return out
+end
+
+local function VerChannel()
+	if IsInRaid and IsInRaid() then return "RAID" end
+	if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+	if IsInGroup and IsInGroup() then return "PARTY" end
+end
+
+local lastVerSend = 0
+local function SendVersions()
+	if GetTime() - lastVerSend < 10 then return end
+	local parts = {}
+	for name, v in pairs(lib:MyVersions()) do parts[#parts + 1] = name .. "=" .. v end
+	if #parts == 0 then return end
+	lastVerSend = GetTime()
+	local msg = table.concat(parts, ";")
+	local send = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+	if not send then return end
+	local chan = VerChannel()
+	if chan then pcall(send, VER_PREFIX, msg, chan) end
+	if IsInGuild and IsInGuild() then pcall(send, VER_PREFIX, msg, "GUILD") end
+end
+
+local function OnVersions(msg)
+	if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+	local mine = lib:MyVersions()
+	for name, v in msg:gmatch("(%a+)=([%d%.]+)") do
+		if not VER_SKIP[name] and mine[name] and not verNoticed[name] and VerNewer(v, mine[name]) then
+			verNoticed[name] = true
+			print(("|cffe8c26a%s|r: %s%s. %s"):format(name, de and "Es ist eine neue Version verfügbar v" or "A new version is available v", v,
+				de and "Bitte aktualisieren!" or "Please update!"))
+		end
+	end
+end
+
+if not lib.versionFrame then
+	lib.versionFrame = CreateFrame("Frame")
+	local reg = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+	if reg then pcall(reg, VER_PREFIX) end
+	for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do lib.versionFrame:RegisterEvent(e) end
+	lib.versionFrame:SetScript("OnEvent", function(_, event, prefix, msg)
+		if event == "CHAT_MSG_ADDON" then
+			if prefix == VER_PREFIX then OnVersions(msg) end
+		else
+			-- kurz warten: beim Einloggen sind Gruppe und Gilde erst einen Augenblick später bekannt
+			C_Timer.After(event == "PLAYER_ENTERING_WORLD" and 8 or 3, SendVersions)
+		end
+	end)
+end
+
+-- /sem version: die gelesenen Versionen zeigen
+function lib:PrintVersions()
+	local any = false
+	for name, v in pairs(self:MyVersions()) do
+		print("|cffe8c26aSexyEditMode|r: " .. name .. " " .. v)
+		any = true
+	end
+	if not any then print("|cffe8c26aSexyEditMode|r: " .. (de and "Keine Versionen lesbar (GetAddOnMetadata fehlt)." or "No versions readable (GetAddOnMetadata missing).")) end
+end
